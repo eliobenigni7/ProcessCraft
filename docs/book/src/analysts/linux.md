@@ -5,6 +5,14 @@ Use a recent glibc-based distribution. The desktop needs a graphical session, Op
 the Wayland client library and a working desktop portal for file choosers. The CLI
 can run without a display. The archive uses your system libraries.
 
+For X11 on Debian or Ubuntu, install the keyboard and window system libraries if missing.
+
+```sh
+sudo apt install libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 libxrandr2
+```
+
+The app loads the X11 keyboard library at runtime, so it may be absent from `ldd` output.
+
 ## Run from the extracted folder
 
 Download the archive and its matching checksum to the same folder. From that folder run

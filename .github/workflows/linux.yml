@@ -23,7 +23,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            binutils desktop-file-utils pkg-config libwayland-dev libxkbcommon-dev \
+            binutils desktop-file-utils pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 libxrandr2 \
             libx11-dev libegl-dev libgl-dev libgl1-mesa-dri xvfb xauth x11-utils \
             python3-venv python3-lxml
           # The schema tests run "python" as a child process.
