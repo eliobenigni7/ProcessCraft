@@ -52,6 +52,11 @@ fn invalid(e: impl std::fmt::Display) -> io::Error {
 }
 impl RecoveryStore {
     pub fn default_location() -> PathBuf {
+        #[cfg(target_os = "linux")]
+        {
+            crate::linux_user::recovery_path()
+        }
+        #[cfg(not(target_os = "linux"))]
         std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(std::env::temp_dir)
@@ -67,7 +72,7 @@ impl RecoveryStore {
             ));
         }
         private::create_or_verify(&root)?;
-        let pins = crate::save::windows::pin_directories(&root.join("pin"))?;
+        let pins = crate::save::platform::pin_directories(&root.join("pin"))?;
         Ok(Self {
             root,
             _pins: pins,
@@ -75,7 +80,13 @@ impl RecoveryStore {
         })
     }
     fn lock(&self) -> io::Result<File> {
-        let lock = crate::save::windows::open_lock(&self.root.join("recovery.lock"))?;
+        let path = self.root.join("recovery.lock");
+        #[cfg(target_os = "linux")]
+        {
+            crate::save::platform::verify_parent(&path, &self._pins)?;
+            private::create_or_verify(&self.root)?;
+        }
+        let lock = crate::save::platform::open_lock(&path)?;
         match lock.try_lock() {
             Ok(()) => Ok(lock),
             Err(std::fs::TryLockError::WouldBlock) => Err(io::Error::new(
@@ -253,7 +264,9 @@ impl RecoveryStore {
         self.discard_locked(record)
     }
 }
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+use crate::linux_user as private;
+#[cfg(not(any(windows, target_os = "linux")))]
 mod private {
     use std::{io, path::Path};
     pub fn create_or_verify(_: &Path) -> io::Result<()> {
@@ -268,7 +281,7 @@ mod private {
 #[allow(unsafe_code)]
 mod private;
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod tests {
     use super::*;
     fn store() -> RecoveryStore {
@@ -524,11 +537,31 @@ mod tests {
         drop(store);
         fs::remove_dir_all(root).unwrap();
     }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn refuses_moved_or_newly_public_store() {
+        use std::os::unix::fs::PermissionsExt;
+        let store = store();
+        fs::set_permissions(&store.root, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(store.list().is_err());
+        fs::set_permissions(&store.root, fs::Permissions::from_mode(0o700)).unwrap();
+        let moved = store.root.with_extension("moved");
+        fs::rename(&store.root, &moved).unwrap();
+        private::create_or_verify(&store.root).unwrap();
+        assert!(store.list().is_err());
+        fs::remove_dir_all(&store.root).unwrap();
+        fs::remove_dir_all(moved).unwrap();
+    }
     #[test]
     fn refuses_existing_untrusted_directory() {
         let path =
             std::env::temp_dir().join(format!("processcraft-untrusted-{}", uuid::Uuid::new_v4()));
         fs::create_dir(&path).unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
         assert!(RecoveryStore::new(&path).is_err());
         fs::remove_dir(path).unwrap();
     }

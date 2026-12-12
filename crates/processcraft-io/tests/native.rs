@@ -2835,6 +2835,30 @@ fn modeling_conventions_round_trip_and_capability_gate() {
     let error = load_bytes(&archive(&contents)).err().unwrap().to_string();
     assert!(error.contains("modeling conventions require capability"));
 
+    // The eight general rules keep their original capability. Only opt-in
+    // RACI rules require a 0.3 reader, even in a checkpoint alone.
+    assert!(!capabilities(&bytes).contains(&"raci-conventions-v1".into()));
+    project.conventions.as_mut().unwrap().rules.push(
+        processcraft_core::conventions::ConventionRule::RaciResponsible {
+            severity: processcraft_core::validation::DiagnosticSeverity::Warning,
+        },
+    );
+    let bytes = write_bytes(&project).unwrap();
+    assert!(capabilities(&bytes).contains(&"raci-conventions-v1".into()));
+    assert_eq!(
+        load_bytes(&bytes).unwrap().project.conventions,
+        project.conventions
+    );
+    let mut contents = entries(&bytes);
+    edit_json(&mut contents, "manifest.json", |manifest| {
+        manifest["required_capabilities"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|capability| capability != "raci-conventions-v1")
+    });
+    let error = load_bytes(&archive(&contents)).err().unwrap().to_string();
+    assert!(error.contains("RACI conventions require capability"));
+
     // A profile frozen in a checkpoint alone also writes and requires the capability.
     let mut checkpointed = load_bytes(baseline).unwrap().project;
     checkpointed.checkpoints.push(Checkpoint {
@@ -2847,6 +2871,7 @@ fn modeling_conventions_round_trip_and_capability_gate() {
         },
     });
     let bytes = write_bytes(&checkpointed).unwrap();
+    assert!(capabilities(&bytes).contains(&"raci-conventions-v1".into()));
     assert!(capabilities(&bytes).contains(&"modeling-conventions-v1".into()));
     assert_eq!(
         load_bytes(&bytes)

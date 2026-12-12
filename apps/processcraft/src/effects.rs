@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 
 #[derive(Clone, Copy)]
 pub enum ExportKind {
+    Handbook,
     Bpmn,
     Drawio,
     Image(ExportFormat),
@@ -171,6 +172,19 @@ impl Effects {
             import_result(result, session, generation)
         });
     }
+    pub fn handbook(&mut self, ctx: egui::Context, project: Arc<ProjectData>) {
+        self.start(ctx, "Preparing project handbook…", move || {
+            match processcraft_render::export_handbook(&project) {
+                Ok(out) => ResultValue::Export {
+                    bytes: out.bytes,
+                    report: out.diagnostics,
+                    extension: "html",
+                },
+                Err(e) => ResultValue::Failed(format!("Handbook export failed: {e}")),
+            }
+        });
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn export(
         &mut self,

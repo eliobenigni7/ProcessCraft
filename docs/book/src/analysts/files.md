@@ -37,6 +37,7 @@ list it element by element.
 
 | Format | Use it for |
 |---|---|
+| [HTML handbook](handbook.md) | reading and printing project documentation offline |
 | BPMN | Camunda Modeler, bpmn.io and other BPMN tools |
 | draw.io | diagrams.net and wikis that embed it; uses draw.io's own BPMN shapes |
 | SVG | web pages and vector editing |

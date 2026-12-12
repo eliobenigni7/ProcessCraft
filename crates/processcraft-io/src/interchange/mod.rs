@@ -201,6 +201,12 @@ pub fn export_bpmn(
             .omitted
             .push("Project navigation links and dictionary links are native-only".into());
     }
+    if project.conventions.is_some() {
+        result
+            .report
+            .omitted
+            .push("Project modeling conventions and RACI validation rules are native-only".into());
+    }
     if !project.attribute_definitions.is_empty() {
         // Informational, like the document folder: values carry no `required`,
         // `applies_to`, description or unused enum options.

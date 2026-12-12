@@ -28,3 +28,6 @@ pub use export::{
     ExportFormat, ExportOptions, ExportedDiagram, export_diagram, export_diagram_with_overlay,
     preflight_diagram,
 };
+
+mod handbook;
+pub use handbook::{ExportedHandbook, export_handbook};

@@ -7,6 +7,24 @@ versions; such changes are listed here.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
+### Added
+
+- Project dashboard with documentation coverage and a filter for missing descriptions.
+- Four editable process templates, searchable command palette (Ctrl+K) and interactive minimap.
+- Three optional RACI checks for missing responsibility, accountability count and separation of
+  duties. Projects using these checks require the `raci-conventions-v1` reader capability.
+- Offline HTML project handbook with clickable diagrams, activity details and dictionary.
+  Available in the Export menu and with `processcraft-cli export-handbook`.
+- Experimental Linux x86_64 desktop and CLI packaging, local atomic saves, writer locking,
+  XDG settings and recovery. Attached MCP sessions remain Windows-only.
+
+### Changed
+
+- Indexed activity table lookups, an accessible canvas summary and keyboard navigation.
+- BPMN export notes now identify project conventions omitted from the interchange file.
+
 ## [0.2.3] - 2026-11-17
 
 Unsigned Windows build (x64): MSI installer and portable ZIP.
@@ -153,7 +171,8 @@ First public prerelease: an unsigned Windows build (MSI installer and portable Z
   server, standalone or attached to the open desktop session.
 - Per-user Windows installer with file association.
 
-[Unreleased]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.2.0...v0.2.1

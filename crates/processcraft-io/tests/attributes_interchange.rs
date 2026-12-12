@@ -699,3 +699,32 @@ fn set_attribute_values_is_refused_on_preserved_source_documents() {
     );
     assert!(result.is_err());
 }
+
+#[test]
+fn conventions_are_reported_without_changing_bpmn_content() {
+    let (mut project, id) = project_from(SOURCE);
+    let plain = export_bpmn(&project, id, false).unwrap();
+    project.conventions = Some(processcraft_core::conventions::ConventionsProfile {
+        rules: vec![
+            processcraft_core::conventions::ConventionRule::RaciResponsible {
+                severity: processcraft_core::validation::DiagnosticSeverity::Warning,
+            },
+        ],
+    });
+    let with_rules = export_bpmn(&project, id, false).unwrap();
+    assert_eq!(plain.bytes, with_rules.bytes);
+    assert!(
+        with_rules
+            .report
+            .omitted
+            .iter()
+            .any(|note| note.contains("RACI validation"))
+    );
+    assert!(
+        !plain
+            .report
+            .omitted
+            .iter()
+            .any(|note| note.contains("RACI validation"))
+    );
+}

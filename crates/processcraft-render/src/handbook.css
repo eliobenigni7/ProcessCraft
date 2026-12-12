@@ -1,0 +1,52 @@
+* { box-sizing: border-box }
+body {
+  margin: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  max-width: 76rem;
+  color: #24292c;
+  background: #f7f7f5;
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+header, article, figure, aside {
+  margin: 1rem 0;
+  padding: clamp(.9rem, 2.4vw, 2rem);
+  border: 1px solid #d5dadc;
+  border-radius: .75rem;
+  background: white;
+}
+header { border-top: .35rem solid #e8a528 }
+h1, h2, h3, h4 { line-height: 1.2; margin: .25em 0 .6em }
+h1 { font-size: clamp(1.7rem, 5vw, 3rem) }
+h2 { margin-top: 2em; font-size: 1.65rem }
+h3 { margin-top: 1.7em; font-size: 1.3rem }
+h4 { font-size: 1.2rem }
+small, figcaption, footer { color: #4a555b }
+header small { letter-spacing: .12em; font-weight: bold; color: #814900 }
+a { color: #155878; text-underline-offset: .2em }
+a:focus-visible, :target { outline: 3px solid #ac6600; outline-offset: .25rem }
+[id] { scroll-margin-top: 1rem }
+nav ol { padding-left: 1.5rem; columns: 19rem }
+li { break-inside: avoid; margin-bottom: .35em }
+p, dd { white-space: pre-wrap }
+dl { display: grid; grid-template-columns: minmax(7rem, 23%) 1fr; gap: .45rem 1rem }
+dt { font-weight: 600 }
+dd { margin: 0 }
+figure { overflow: auto }
+svg { display: block; margin: 1rem auto; max-width: 100%; height: auto }
+svg a rect { fill: transparent }
+svg a:hover rect, svg a:focus rect { fill: #efa72033; stroke: #935400; stroke-width: 2 }
+footer { margin-top: 2rem }
+@media (max-width: 32rem) {
+  dl { display: block }
+  dd { margin-bottom: .75rem }
+}
+@media print {
+  body { background: white; padding: 0; font-size: 10pt }
+  header, article, figure, aside { padding: .8rem; break-inside: avoid }
+  h2, h3, h4 { break-after: avoid }
+  figure { overflow: visible }
+  svg { max-height: 75vh }
+  :target { outline: none }
+  small a, footer, .tip { display: none }
+}

@@ -11,6 +11,8 @@ use crate::{
 };
 use std::collections::HashMap;
 
+pub mod dashboard;
+
 /// Scalar model fields use JSON Pointer paths so bounded pages do not need to
 /// truncate large nested reference lists or lose absent values.
 #[derive(Clone, Debug, serde::Serialize)]
@@ -897,7 +899,12 @@ pub fn activity_table(
             attributes: Vec::new(),
         });
     }
-    // Attribute values are attached after the scan, once rows exist.
+    // Index the rows once rather than scanning every row for each value.
+    let row_index: HashMap<_, _> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, row)| (row.key.xml_id.clone(), i))
+        .collect();
     let definitions: HashMap<_, _> = project
         .attribute_definitions
         .iter()
@@ -910,14 +917,12 @@ pub fn activity_table(
         let Some(name) = definitions.get(&value.definition) else {
             continue;
         };
-        for row in &mut rows {
-            if row.key.xml_id == value.source.xml_id {
-                row.attributes.push(AttributeValueCell {
-                    definition_id: value.definition,
-                    name: name.clone(),
-                    value: value.value.clone(),
-                });
-            }
+        if let Some(&i) = row_index.get(&value.source.xml_id) {
+            rows[i].attributes.push(AttributeValueCell {
+                definition_id: value.definition,
+                name: name.clone(),
+                value: value.value.clone(),
+            });
         }
     }
     for row in &mut rows {
@@ -979,6 +984,131 @@ pub struct RaciMatrix {
     pub rows: Vec<RaciRow>,
 }
 
+type RaciValues<'a> = Vec<(crate::attributes::RaciAttribute, &'a [DictionaryTarget])>;
+
+/// Sparse assignments shared by the matrix and validation. Index a document
+/// once, even when it contains many nested subprocesses. No roles are guessed
+/// from display names: two equally named dictionary entries remain distinct.
+pub(crate) struct RaciAssignments<'a> {
+    entries: HashMap<DictionaryEntryId, &'a str>,
+    lane_roles: HashMap<&'a ElementSelector, &'a DictionaryTarget>,
+    attributes: HashMap<&'a ElementSelector, RaciValues<'a>>,
+}
+
+impl<'a> RaciAssignments<'a> {
+    pub(crate) fn new(project: &'a ProjectData, document_id: DocumentId) -> Self {
+        use crate::attributes::{AttributeValue, RaciAttribute};
+        let entries = project
+            .dictionary_entries
+            .iter()
+            .map(|e| (e.id, e.name.as_str()))
+            .collect();
+        let mut result = Self {
+            entries,
+            lane_roles: HashMap::new(),
+            attributes: HashMap::new(),
+        };
+        for link in &project.dictionary_links {
+            if link.source.document_id == document_id
+                && link.kind == DictionaryKind::Role
+                && result.name(&link.target).is_some()
+            {
+                result
+                    .lane_roles
+                    .entry(&link.source.xml_id)
+                    .or_insert(&link.target);
+            }
+        }
+
+        for value in &project.attribute_values {
+            if value.source.document_id == document_id
+                && let AttributeValue::DictionaryRefs(refs) = &value.value
+                && let Some(raci) = RaciAttribute::from_id(value.definition)
+            {
+                result
+                    .attributes
+                    .entry(&value.source.xml_id)
+                    .or_default()
+                    .push((raci, refs));
+            }
+        }
+        result
+    }
+
+    fn name<'b>(&self, target: &'b DictionaryTarget) -> Option<&'b str>
+    where
+        'a: 'b,
+    {
+        match target {
+            DictionaryTarget::Literal(text) => Some(text),
+            DictionaryTarget::Entry(id) => self.entries.get(id).copied(),
+        }
+    }
+
+    /// Emit one row at a time so checks need no copy of the complete matrix.
+    pub(crate) fn rows<'b>(
+        &'b self,
+        scope: ScopeRef<'b>,
+        document_id: DocumentId,
+    ) -> impl Iterator<Item = RaciRow> + 'b {
+        use crate::attributes::RaciAttribute;
+        let mut lanes = HashMap::new();
+        for lane in scope.lanes {
+            for member in &lane.members {
+                lanes.entry(member).or_insert(lane);
+            }
+        }
+        scope
+            .nodes
+            .iter()
+            .filter(|n| n.kind.is_activity())
+            .map(move |node| {
+                let xml_id = node.id.selector();
+                let lane = lanes.get(&xml_id).map(|l| l.id.selector());
+                let mut roles: HashMap<&DictionaryTarget, [bool; 4]> = HashMap::new();
+                if let Some(target) = lane.as_ref().and_then(|l| self.lane_roles.get(l)) {
+                    roles.entry(target).or_default()[0] = true;
+                }
+                if let Some(attributes) = self.attributes.get(&xml_id) {
+                    for (raci, targets) in attributes {
+                        let slot = match raci {
+                            RaciAttribute::Accountable => 1,
+                            RaciAttribute::Consulted => 2,
+                            RaciAttribute::Informed => 3,
+                        };
+                        for target in *targets {
+                            roles.entry(target).or_default()[slot] = true;
+                        }
+                    }
+                }
+                let cells = roles
+                    .into_iter()
+                    .filter_map(
+                        |(target, [responsible, accountable, consulted, informed])| {
+                            Some(RaciCell {
+                                target: target.clone(),
+                                name: self.name(target)?.to_owned(),
+                                responsible,
+                                accountable,
+                                consulted,
+                                informed,
+                            })
+                        },
+                    )
+                    .collect();
+                RaciRow {
+                    key: ElementKey {
+                        document_id,
+                        xml_id,
+                    },
+                    name: node.name.clone(),
+                    lane,
+                    cells,
+                }
+            })
+    }
+}
+
 /// RACI matrix of one process. Columns are the roles in use (dictionary
 /// entries by name then ID, then literals by text); rows are the rows of
 /// [`activity_table`]. Responsible reads the lane's `Role` link target itself,
@@ -988,52 +1118,20 @@ pub fn raci_matrix(
     document_id: DocumentId,
     process_id: &ElementSelector,
 ) -> Option<RaciMatrix> {
-    use crate::attributes::{AttributeValue, RaciAttribute};
-    let table = activity_table(project, document_id, process_id)?;
-    // First Role link per lane, in link order (as `ActivityRow.role`).
-    let mut lane_role: HashMap<&ElementSelector, &DictionaryTarget> = HashMap::new();
-    for link in project
-        .dictionary_links
+    let document = project.documents.iter().find(|d| d.id == document_id)?;
+    let scope = scopes(document)
+        .into_iter()
+        .find(|s| &s.id.selector() == process_id)?;
+    let assignments = RaciAssignments::new(project, document_id);
+    let mut rows: Vec<_> = assignments.rows(scope, document_id).collect();
+    let mut columns: Vec<RaciColumn> = rows
         .iter()
-        .filter(|l| l.source.document_id == document_id && l.kind == DictionaryKind::Role)
-    {
-        if target_name(project, &link.target).is_some() {
-            lane_role.entry(&link.source.xml_id).or_insert(&link.target);
-        }
-    }
-    // (target, letters) per row; letters index 0..4 = R, A, C, I.
-    let mut per_row: Vec<HashMap<DictionaryTarget, [bool; 4]>> = Vec::with_capacity(table.len());
-    for row in &table {
-        let mut roles: HashMap<DictionaryTarget, [bool; 4]> = HashMap::new();
-        if let Some(target) = row.lane.as_ref().and_then(|lane| lane_role.get(lane)) {
-            roles.entry((*target).clone()).or_default()[0] = true;
-        }
-        for cell in &row.attributes {
-            let Some(raci) = RaciAttribute::from_id(cell.definition_id) else {
-                continue;
-            };
-            let AttributeValue::DictionaryRefs(refs) = &cell.value else {
-                continue;
-            };
-            let slot = match raci {
-                RaciAttribute::Accountable => 1,
-                RaciAttribute::Consulted => 2,
-                RaciAttribute::Informed => 3,
-            };
-            for target in refs.iter().filter(|t| target_name(project, t).is_some()) {
-                roles.entry(target.clone()).or_default()[slot] = true;
-            }
-        }
-        per_row.push(roles);
-    }
-    let mut columns: Vec<RaciColumn> = per_row
-        .iter()
-        .flat_map(|roles| roles.keys())
+        .flat_map(|row| row.cells.iter().map(|cell| &cell.target))
         .collect::<std::collections::HashSet<_>>()
         .into_iter()
         .filter_map(|target| {
             Some(RaciColumn {
-                name: target_name(project, target)?.to_owned(),
+                name: assignments.name(target)?.to_owned(),
                 target: target.clone(),
             })
         })
@@ -1043,30 +1141,14 @@ pub fn raci_matrix(
         DictionaryTarget::Literal(text) => (1, text.clone(), String::new()),
     };
     columns.sort_by_key(rank);
-    let rows = table
-        .into_iter()
-        .zip(per_row)
-        .map(|(row, roles)| RaciRow {
-            cells: columns
-                .iter()
-                .filter_map(|column| {
-                    let [responsible, accountable, consulted, informed] =
-                        *roles.get(&column.target)?;
-                    Some(RaciCell {
-                        target: column.target.clone(),
-                        name: column.name.clone(),
-                        responsible,
-                        accountable,
-                        consulted,
-                        informed,
-                    })
-                })
-                .collect(),
-            key: row.key,
-            name: row.name,
-            lane: row.lane,
-        })
+    let order: HashMap<_, _> = columns
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (&c.target, i))
         .collect();
+    for row in &mut rows {
+        row.cells.sort_by_key(|c| order[&c.target]);
+    }
     Some(RaciMatrix { columns, rows })
 }
 

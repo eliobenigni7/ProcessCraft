@@ -242,9 +242,26 @@ impl DiagramScene {
     }
     /// Outlined, font-independent SVG drawing plus a transparent text layer.
     pub fn to_svg(&self) -> String {
-        let mut svg = format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\"><title>ProcessCraft M0 shared outlines</title><rect width=\"100%\" height=\"100%\" fill=\"white\"/>",
-            self.width, self.height, self.width, self.height
+        let mut svg = String::new();
+        self.append_svg(&mut svg, "ProcessCraft M0 shared outlines", |_| {});
+        svg
+    }
+
+    /// The handbook adds local activity links after the generated drawing.
+    pub(crate) fn append_svg(
+        &self,
+        svg: &mut String,
+        title: &str,
+        overlay: impl FnOnce(&mut String),
+    ) {
+        let _ = write!(
+            svg,
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\"><title>{}</title><rect width=\"100%\" height=\"100%\" fill=\"white\"/>",
+            self.width,
+            self.height,
+            self.width,
+            self.height,
+            xml_escape(title)
         );
         for item in self.paths() {
             let _ = write!(
@@ -317,8 +334,9 @@ impl DiagramScene {
             }
             svg.push_str("</text>");
         }
-        svg.push_str("</g></svg>");
-        svg
+        svg.push_str("</g>");
+        overlay(svg);
+        svg.push_str("</svg>");
     }
 }
 
@@ -335,7 +353,7 @@ fn coordinates(values: &[f32]) -> Result<(), RenderError> {
         Ok(())
     }
 }
-fn xml_escape(text: &str) -> String {
+pub(crate) fn xml_escape(text: &str) -> String {
     let mut result = String::new();
     for c in text.chars() {
         match c {

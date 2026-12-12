@@ -31,7 +31,7 @@ impl Level {
 }
 
 /// Rule labels in the order of [`Draft::levels`].
-const RULES: [&str; 8] = [
+const RULES: [&str; 11] = [
     "Label required",
     "Activity label is verb + object (word-list heuristic)",
     "Labels on gateway flows",
@@ -40,6 +40,9 @@ const RULES: [&str; 8] = [
     "Maximum shapes per diagram",
     "Required attributes have values",
     "Dictionary terms (roles on lanes, no free text)",
+    "RACI: require a responsible role (R)",
+    "RACI: require exactly one accountable role (A)",
+    "RACI: require different roles for R and A",
 ];
 const KINDS: [(AttributeTarget, &str); 8] = [
     (AttributeTarget::Activity, "Activities"),
@@ -55,7 +58,7 @@ const KINDS: [(AttributeTarget, &str); 8] = [
 /// Editable copy of the profile.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Draft {
-    levels: [Level; 8],
+    levels: [Level; RULES.len()],
     kinds: Vec<AttributeTarget>,
     limit: u32,
     /// Whitespace or comma separated; empty means the built-in list.
@@ -64,7 +67,7 @@ pub(super) struct Draft {
 impl Draft {
     fn from_profile(profile: Option<&ConventionsProfile>) -> Self {
         let mut draft = Draft {
-            levels: [Level::Off; 8],
+            levels: [Level::Off; RULES.len()],
             kinds: vec![
                 AttributeTarget::Activity,
                 AttributeTarget::Event,
@@ -93,6 +96,9 @@ impl Draft {
                 }
                 ConventionRule::RequiredAttributes { severity } => (6, severity),
                 ConventionRule::DictionaryTerms { severity } => (7, severity),
+                ConventionRule::RaciResponsible { severity } => (8, severity),
+                ConventionRule::RaciSingleAccountable { severity } => (9, severity),
+                ConventionRule::RaciSeparateRoles { severity } => (10, severity),
             };
             draft.levels[index] = Level::of(*level);
         }
@@ -128,7 +134,11 @@ impl Draft {
                     limit: self.limit,
                 },
                 6 => ConventionRule::RequiredAttributes { severity },
-                _ => ConventionRule::DictionaryTerms { severity },
+                7 => ConventionRule::DictionaryTerms { severity },
+                8 => ConventionRule::RaciResponsible { severity },
+                9 => ConventionRule::RaciSingleAccountable { severity },
+                10 => ConventionRule::RaciSeparateRoles { severity },
+                _ => unreachable!("one level per rule"),
             });
         }
         if rules.is_empty() {
@@ -282,6 +292,18 @@ mod tests {
         assert_eq!(snapshot.project.conventions, Some(recommended));
         assert!(app.ctl.apply(Request::Undo));
         assert!(app.ctl.session.snapshot().project.conventions.is_none());
+    }
+
+    #[test]
+    fn raci_checks_can_be_enabled_and_disabled_independently() {
+        let mut draft = Draft::from_profile(None);
+        draft.levels[8..].copy_from_slice(&[Level::Warning, Level::Error, Level::Warning]);
+        let profile = draft.to_profile().unwrap().unwrap();
+        assert_eq!(profile.rules.len(), 3);
+        assert!(profile.uses_raci_rules());
+        assert_eq!(Draft::from_profile(Some(&profile)), draft);
+        draft.levels[8..].fill(Level::Off);
+        assert_eq!(draft.to_profile(), Ok(None));
     }
 
     #[test]

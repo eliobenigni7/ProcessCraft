@@ -134,7 +134,7 @@ In a real run replace `sessionId` with the value from `inspect`. The reply looks
 {"ok": true, "requestId": "invoice-model-1", "generation": 1, "changed": true, "dirty": true}
 ```
 
-The recommended profile (all eight rules as warnings) is the `request` of the second batch:
+The recommended profile (eight general rules as warnings) is the `request` of the second batch:
 
 ```json tool=request
 {

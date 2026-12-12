@@ -3,11 +3,13 @@
 //! A `WriterSession` holds a lock and pinned ancestor directories for the target of a writable
 //! `FileGrant`, stages the new bytes beside it, and replaces the target only after the content
 //! is flushed. `SaveOutcome` distinguishes not-committed, committed and indeterminate results,
-//! and `SavePoint` exposes the stages for cancellation and fault injection. Windows NTFS only.
+//! and `SavePoint` exposes the stages for cancellation and fault injection. Supports Windows NTFS and local Linux files.
 use crate::{Access, FileGrant};
+#[cfg(any(test, not(target_os = "linux")))]
+use std::fs;
+use std::fs::File;
 #[cfg(windows)]
 use std::fs::OpenOptions;
-use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -60,10 +62,12 @@ impl WriterSession {
         if grant.access != Access::Write {
             return Ok(OpenSession::ReadOnly);
         }
-        let directories = windows::pin_directories(&grant.canonical_path)?;
+        #[cfg(target_os = "linux")]
+        grant.verify_parent()?;
+        let directories = platform::pin_directories(&grant.canonical_path)?;
         let mut lock_path = grant.canonical_path.as_os_str().to_os_string();
         lock_path.push(".lock");
-        let lock = windows::open_lock(Path::new(&lock_path))?;
+        let lock = platform::open_lock(Path::new(&lock_path))?;
         match lock.try_lock() {
             Ok(()) => {}
             Err(std::fs::TryLockError::WouldBlock) => return Ok(OpenSession::ReadOnly),
@@ -86,6 +90,8 @@ impl WriterSession {
     /// Resolve an uncertain raw-file write against its retained intended bytes.
     /// An error retains uncertainty; callers must not blindly retry replacement.
     pub fn reconcile(&mut self, expected: &[u8]) -> io::Result<bool> {
+        #[cfg(target_os = "linux")]
+        platform::verify_parent(&self.path, &self._directories)?;
         let current = read_target(&self.path)?;
         if current.as_deref() == Some(expected) && current == self.expected {
             return Err(io::Error::other(
@@ -117,14 +123,22 @@ impl WriterSession {
         bytes: &[u8],
         mut hook: impl FnMut(SavePoint, &Path) -> io::Result<()>,
     ) -> SaveOutcome {
-        self.save_impl(bytes, &mut hook, windows::replace)
+        self.save_impl(bytes, &mut hook, |dirs, stage, target, _backup, exists| {
+            #[cfg(target_os = "linux")]
+            return platform::replace(dirs, stage, target, exists);
+            #[cfg(not(target_os = "linux"))]
+            {
+                let _ = dirs;
+                platform::replace(stage, target, _backup, exists)
+            }
+        })
     }
 
     pub(crate) fn save_impl(
         &mut self,
         bytes: &[u8],
         hook: &mut impl FnMut(SavePoint, &Path) -> io::Result<()>,
-        replace: impl FnOnce(&Path, &Path, &Path, bool) -> io::Result<()>,
+        replace: impl FnOnce(&[File], &Path, &Path, &Path, bool) -> io::Result<()>,
     ) -> SaveOutcome {
         let fail = |error| SaveOutcome::NotCommitted { error };
         if self.uncertain {
@@ -145,24 +159,45 @@ impl WriterSession {
         let stage = parent.join(format!(".processcraft-{}.stage", uuid::Uuid::new_v4()));
         let backup = parent.join(format!(".processcraft-{}.backup", uuid::Uuid::new_v4()));
         let mut owns_stage = false;
+        let check_binding = || -> io::Result<()> {
+            #[cfg(target_os = "linux")]
+            {
+                platform::verify_parent(&self.path, &self._directories)?;
+                platform::verify_lock(&self.path, &self._lock)?;
+            }
+            Ok(())
+        };
+        let discard = || {
+            #[cfg(target_os = "linux")]
+            let _ = platform::discard_stage(&self._directories, &stage);
+            #[cfg(not(target_os = "linux"))]
+            let _ = fs::remove_file(&stage);
+        };
         let mut prepare = || -> io::Result<()> {
+            check_binding()?;
             if read_target(&self.path)? != self.expected {
                 return Err(io::Error::other("target changed outside writer session"));
             }
-            let mut file = windows::create_stage(&stage)?;
+            let mut file = platform::create_stage(&stage)?;
             owns_stage = true;
-            windows::copy_dacl(&file, &self.path, self.expected.is_some())?;
-            windows::copy_attributes(&stage, &self.path, self.expected.is_some())?;
+            #[cfg(not(target_os = "linux"))]
+            platform::copy_dacl(&file, &self.path, self.expected.is_some())?;
+            #[cfg(not(target_os = "linux"))]
+            platform::copy_attributes(&stage, &self.path, self.expected.is_some())?;
             hook(SavePoint::StageCreated, &stage)?;
             file.write_all(bytes)?;
             hook(SavePoint::Written, &stage)?;
+            #[cfg(target_os = "linux")]
+            platform::preserve_mode(&file, &self.path, self.expected.is_some())?;
             file.sync_all()?;
             hook(SavePoint::Flushed, &stage)?;
             drop(file);
             hook(SavePoint::BeforeReplace, &stage)?;
             // Recheck after potentially long staging; the sidecar excludes
             // cooperating writers, not arbitrary external programs.
-            let _pins = windows::pin_directories(&self.path)?;
+            check_binding()?;
+            #[cfg(not(target_os = "linux"))]
+            let _pins = platform::pin_directories(&self.path)?;
             if read_target(&self.path)? != self.expected {
                 return Err(io::Error::other("target changed before replacement"));
             }
@@ -173,18 +208,24 @@ impl WriterSession {
         };
         if let Err(error) = prepare() {
             if owns_stage {
-                let _ = fs::remove_file(&stage);
+                discard();
             }
             return fail(error);
         }
-        if let Err(error) = replace(&stage, &self.path, &backup, self.expected.is_some()) {
+        if let Err(error) = replace(
+            &self._directories,
+            &stage,
+            &self.path,
+            &backup,
+            self.expected.is_some(),
+        ) {
             // ReplaceFileW can fail after changing names. Only classify a
             // failure as untouched when all three observable facts agree.
             if read_target(&self.path).ok().as_ref() == Some(&self.expected)
-                && fs::read(&stage).ok().as_deref() == Some(bytes)
+                && read_target(&stage).ok().flatten().as_deref() == Some(bytes)
                 && !backup.exists()
             {
-                let _ = fs::remove_file(&stage);
+                discard();
                 return fail(error);
             }
             self.uncertain = true;
@@ -196,6 +237,11 @@ impl WriterSession {
         }
         self.expected = Some(bytes.to_vec());
         let mut warning = hook(SavePoint::Replaced, &self.path).err();
+        #[cfg(target_os = "linux")]
+        if let Err(error) = platform::sync_parent(&self._directories) {
+            warning = Some(error);
+        }
+        #[cfg(not(target_os = "linux"))]
         if backup.exists()
             && let Err(error) = fs::remove_file(&backup)
         {
@@ -205,8 +251,12 @@ impl WriterSession {
     }
 }
 
-#[cfg(not(windows))]
-pub(crate) mod windows {
+#[cfg(target_os = "linux")]
+#[path = "save/linux.rs"]
+pub(crate) mod platform;
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub(crate) mod platform {
     use super::*;
     fn unsupported<T>() -> io::Result<T> {
         Err(io::Error::new(
@@ -243,7 +293,7 @@ pub(crate) mod windows {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod tests {
     use super::*;
 
@@ -259,7 +309,7 @@ mod tests {
         };
         // Inject a Win32-style late failure after a name was changed. This is
         // not evidence that the host physically reproduced ERROR 1176/1177.
-        let outcome = writer.save_impl(b"new", &mut |_, _| Ok(()), |_, target, backup, _| {
+        let outcome = writer.save_impl(b"new", &mut |_, _| Ok(()), |_, _, target, backup, _| {
             fs::rename(target, backup)?;
             Err(io::Error::from_raw_os_error(1176))
         });
@@ -284,7 +334,7 @@ mod tests {
 }
 
 pub(crate) fn read_target(path: &Path) -> io::Result<Option<Vec<u8>>> {
-    let mut file = match windows::open_target(path) {
+    let mut file = match platform::open_target(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
@@ -306,7 +356,7 @@ pub(crate) fn read_target(path: &Path) -> io::Result<Option<Vec<u8>>> {
 /// derived from a live Rust buffer or file handle and no ownership is transferred.
 #[cfg(windows)]
 #[allow(unsafe_code)]
-pub(crate) mod windows {
+pub(crate) mod platform {
     use super::*;
     use std::os::windows::{
         ffi::OsStrExt,

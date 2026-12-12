@@ -1222,6 +1222,12 @@ pub fn run(
         code: crate::run::exit::IO,
         message: e,
     };
+    #[cfg(not(windows))]
+    if attach.is_some() {
+        return Err(failure(
+            "GUI attachment requires Windows. Start standalone MCP with --new or --in.".into(),
+        ));
+    }
     if attach.is_some() && (!read.is_empty() || !write.is_empty()) {
         return Err(failure(
             "attached sessions use GUI-authorized roots only".into(),
@@ -1513,7 +1519,7 @@ fn forward_attachment(_: &Attachment, _: &str, _: Value) -> Result<CallToolRespo
     ))
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod tests {
     use super::*;
     #[test]
@@ -1607,7 +1613,7 @@ mod tests {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod budget_tests {
     use super::*;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};

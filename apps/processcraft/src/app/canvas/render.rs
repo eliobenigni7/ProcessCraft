@@ -82,6 +82,24 @@ impl ProcessCraft {
                 .iter()
                 .find(|d| self.diagram_id.as_ref().is_none_or(|id| &d.id == id))
             {
+                response.widget_info(|| {
+                    let mut label = format!(
+                        "{} · {} shapes, {} connections, {:.0}% zoom",
+                        d.name,
+                        diagram.shapes.len(),
+                        diagram.edges.len(),
+                        zoom * 100.0,
+                    );
+                    if preview.is_some() {
+                        label.push_str(", layout preview");
+                    } else if let Some(id) = &self.selected {
+                        let name = processcraft_core::queries::element_name(d, id)
+                            .filter(|s| !s.is_empty());
+                        label.push_str(", selected ");
+                        label.push_str(&name.map(str::to_owned).unwrap_or_else(|| id.to_string()));
+                    }
+                    egui::WidgetInfo::labeled(egui::Role::Canvas, interactive, label)
+                });
                 let mut frame = CanvasFrame {
                     hover: response.hover_pos(),
                     ctx,

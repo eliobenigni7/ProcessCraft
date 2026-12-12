@@ -26,8 +26,9 @@ Acme.processcraft
 - **Schema 3** is the current schema. A reader refuses a file whose `min_reader` it does not meet.
 - **Required capabilities** name features a reader must understand to open the file safely. They are
   written only when the project uses them: `analyst-attributes-v1` for attribute definitions and
-  values, `modeling-conventions-v1` for a stored conventions profile. Older readers refuse such files
-  instead of opening them and losing data.
+  values and `modeling-conventions-v1` for a stored conventions profile. Profiles using at least one
+  RACI check in the live project or a checkpoint also require `raci-conventions-v1` (0.3 or later).
+  Older readers refuse files that require unfamiliar capabilities.
 - A reader never parses what it recognises and saves over the rest.
 
 ## Saving
@@ -37,7 +38,7 @@ Acme.processcraft
 - A sidecar `<file>.lock` stops two ProcessCraft sessions from writing the same file; the second one
   is read-only.
 - Recovery snapshots are written outside the project.
-- Writable storage is qualified on fixed local Windows NTFS drives only.
+- Writable storage supports fixed local Windows NTFS drives and experimental [Linux local files](../analysts/linux.md).
 
 ## Treat it as an application format
 

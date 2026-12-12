@@ -32,6 +32,7 @@ enum View {
     #[default]
     Model,
     Library,
+    Dashboard,
     Dictionary,
     /// Activity table: another way of looking at the open model.
     Table,
@@ -2187,7 +2188,7 @@ impl ProcessCraft {
                 ui.horizontal(|ui| {
                     (
                         ui.button("Cancel").clicked(),
-                        ui.button("Accept and choose destinationâ€¦").clicked(),
+                        ui.button("Accept and choose destination…").clicked(),
                     )
                 })
                 .inner
@@ -2197,7 +2198,11 @@ impl ProcessCraft {
             } else if accept
                 && let Some(path) = rfd::FileDialog::new()
                     .add_filter(extension, &[extension])
-                    .set_file_name(format!("diagram.{extension}"))
+                    .set_file_name(if extension == "html" {
+                        "handbook.html".into()
+                    } else {
+                        format!("diagram.{extension}")
+                    })
                     .save_file()
             {
                 if self.ctl.is_saving() {
@@ -2593,15 +2598,17 @@ impl eframe::App for ProcessCraft {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.confirm = Some(PendingAction::Close);
         }
-        self.canvas_shortcuts(&ctx);
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::S)) {
-            self.save(false);
-        }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::O)) {
-            self.new_or_open(PendingAction::Open);
-        }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::N)) {
-            self.new_or_open(PendingAction::New);
+        if !self.command_palette_ui(&ctx) {
+            self.canvas_shortcuts(&ctx);
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::S)) {
+                self.save(false);
+            }
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::O)) {
+                self.new_or_open(PendingAction::Open);
+            }
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::N)) {
+                self.new_or_open(PendingAction::New);
+            }
         }
         self.workbench_ui(ui);
         self.dialogs_ui(&ctx);
@@ -2628,6 +2635,7 @@ mod conventions;
 mod conversation_details;
 mod correlation;
 mod correlation_keys;
+mod dashboard;
 mod data;
 mod definitions_extra;
 mod di;
@@ -2648,6 +2656,7 @@ mod process_activity;
 mod review;
 mod roles;
 mod shell;
+mod templates;
 #[cfg(test)]
 mod tests;
 mod tree;

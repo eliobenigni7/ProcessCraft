@@ -15,8 +15,9 @@ cargo run --release -p processcraft-cli -- --help    # command-line tool
 ```
 
 The desktop app and the writable storage are qualified on Windows 10 and 11 with local NTFS drives.
-The core, I/O and rendering crates have no Windows-only code apart from reviewed OS adapters, but
-macOS and Linux are not qualified.
+For Linux x86_64, see [Linux installation](../analysts/linux.md). The Linux workflow lists the
+required packages for Ubuntu. Run `cargo fetch --locked` then `bash packaging/linux/package.sh`
+to build both programs and create a portable archive in `dist/release`.
 
 ## Quality gates
 

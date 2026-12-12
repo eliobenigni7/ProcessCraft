@@ -1,0 +1,65 @@
+name: Linux CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_INCREMENTAL: 0
+      # Keep the test suite and release binaries within the hosted runner's disk budget.
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Native libraries and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            binutils desktop-file-utils pkg-config libwayland-dev libxkbcommon-dev \
+            libx11-dev libegl-dev libgl-dev libgl1-mesa-dri xvfb xauth x11-utils \
+            python3-venv python3-lxml
+          # The schema tests run "python" as a child process.
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: linux-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Fetch dependencies
+        run: cargo fetch --locked
+      - name: Check formatting and schemas
+        run: |
+          cargo fmt --all -- --check
+          python -I scripts/check_text_hygiene.py
+          python -I scripts/generate_bpmn20_inventory.py --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features --locked --offline -- -D warnings
+      - name: Test
+        run: xvfb-run -a cargo test --workspace --all-targets --all-features --locked --offline --no-fail-fast
+      - name: Build Linux binaries
+        run: cargo build --release --locked --offline -p processcraft -p processcraft-cli
+      - name: Save and exchange a project
+        run: bash packaging/linux/test-workflow.sh target/release/processcraft-cli
+      - name: Launch desktop with software rendering
+        run: xvfb-run -a -s "-screen 0 1600x1000x24 -extension MIT-SHM" bash packaging/linux/test-launch.sh target/release/processcraft
+      - name: Package and test installation
+        run: |
+          bash packaging/linux/package.sh --no-build target/release
+          bash packaging/linux/test-install.sh dist/release/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: processcraft-linux-x64
+          path: dist/release/*
+          if-no-files-found: error

@@ -291,6 +291,15 @@ pub enum ConventionRule {
     DictionaryTerms {
         severity: DiagnosticSeverity,
     },
+    RaciResponsible {
+        severity: DiagnosticSeverity,
+    },
+    RaciSingleAccountable {
+        severity: DiagnosticSeverity,
+    },
+    RaciSeparateRoles {
+        severity: DiagnosticSeverity,
+    },
 }
 
 impl ConventionRule {
@@ -303,7 +312,10 @@ impl ConventionRule {
             | Self::SingleStartEnd { severity }
             | Self::MaxElements { severity, .. }
             | Self::RequiredAttributes { severity }
-            | Self::DictionaryTerms { severity } => *severity,
+            | Self::DictionaryTerms { severity }
+            | Self::RaciResponsible { severity }
+            | Self::RaciSingleAccountable { severity }
+            | Self::RaciSeparateRoles { severity } => *severity,
         }
     }
     /// The serde tag; also the "one entry per rule" key.
@@ -317,12 +329,16 @@ impl ConventionRule {
             Self::MaxElements { .. } => "maxElements",
             Self::RequiredAttributes { .. } => "requiredAttributes",
             Self::DictionaryTerms { .. } => "dictionaryTerms",
+            Self::RaciResponsible { .. } => "raciResponsible",
+            Self::RaciSingleAccountable { .. } => "raciSingleAccountable",
+            Self::RaciSeparateRoles { .. } => "raciSeparateRoles",
         }
     }
 }
 
 impl ConventionsProfile {
-    /// All eight rules as warnings; at most 50 shapes per diagram.
+    /// The eight general rules as warnings, with a limit of 50 shapes per diagram.
+    /// RACI checks are opt-in because projects may omit a responsibility matrix.
     pub fn recommended() -> Self {
         let severity = DiagnosticSeverity::Warning;
         Self {
@@ -351,6 +367,17 @@ impl ConventionsProfile {
                 ConventionRule::DictionaryTerms { severity },
             ],
         }
+    }
+
+    pub fn uses_raci_rules(&self) -> bool {
+        self.rules.iter().any(|rule| {
+            matches!(
+                rule,
+                ConventionRule::RaciResponsible { .. }
+                    | ConventionRule::RaciSingleAccountable { .. }
+                    | ConventionRule::RaciSeparateRoles { .. }
+            )
+        })
     }
 
     pub fn validate(&self) -> Result<(), CommandError> {
@@ -578,6 +605,68 @@ pub fn diagnostics(project: &ProjectData, profile: &ConventionsProfile) -> Vec<D
     out.items
 }
 
+struct RaciCheck {
+    activity: ElementSelector,
+    responsible: bool,
+    accountable: usize,
+    overlap: bool,
+}
+
+impl RaciCheck {
+    fn new(row: &crate::queries::RaciRow) -> Self {
+        Self {
+            activity: row.key.xml_id.clone(),
+            responsible: row.cells.iter().any(|c| c.responsible),
+            accountable: row.cells.iter().filter(|c| c.accountable).count(),
+            overlap: row.cells.iter().any(|c| c.responsible && c.accountable),
+        }
+    }
+
+    fn failure(&self, rule: &ConventionRule) -> Option<(&'static str, String)> {
+        Some(match rule {
+            ConventionRule::RaciResponsible { .. } if !self.responsible => (
+                "conventionRaciResponsible",
+                "No responsible role (R). Place the activity in a lane linked to a role."
+                    .to_owned(),
+            ),
+            ConventionRule::RaciSingleAccountable { .. } if self.accountable != 1 => (
+                "conventionRaciSingleAccountable",
+                format!(
+                    "Activity has {} accountable roles (A). Assign exactly one in the RACI matrix.",
+                    self.accountable
+                ),
+            ),
+            ConventionRule::RaciSeparateRoles { .. } if self.overlap => (
+                "conventionRaciSeparateRoles",
+                "The same role holds R and A. Choose a different accountable role.".to_owned(),
+            ),
+            _ => return None,
+        })
+    }
+}
+
+/// Check one displayed matrix row with the same rules as project validation.
+pub fn raci_findings(
+    row: &crate::queries::RaciRow,
+    profile: &ConventionsProfile,
+) -> Vec<Diagnostic> {
+    let check = RaciCheck::new(row);
+    profile
+        .rules
+        .iter()
+        .filter_map(|rule| {
+            let (code, message) = check.failure(rule)?;
+            Some(Diagnostic {
+                document_id: row.key.document_id,
+                element_id: Some(row.key.xml_id.clone()),
+                severity: rule.severity(),
+                code,
+                message,
+            })
+        })
+        .collect()
+}
+
 fn evaluate_document(
     project: &ProjectData,
     profile: &ConventionsProfile,
@@ -585,6 +674,7 @@ fn evaluate_document(
     out: &mut Out,
 ) {
     let doc_id = document.id;
+    let mut raci = None;
     let scopes = crate::queries::scopes(document);
     let items = items(document, &scopes);
     let ad_hoc: HashSet<ElementSelector> = scopes
@@ -669,6 +759,26 @@ fn evaluate_document(
                             "conventionRequiredAttribute",
                             format!("Required attribute \"{}\" has no value.", definition.name),
                         );
+                    }
+                }
+            }
+            ConventionRule::RaciResponsible { .. }
+            | ConventionRule::RaciSingleAccountable { .. }
+            | ConventionRule::RaciSeparateRoles { .. } => {
+                let checks = raci.get_or_insert_with(|| {
+                    let assignments = crate::queries::RaciAssignments::new(project, doc_id);
+                    scopes
+                        .iter()
+                        .flat_map(|scope| {
+                            assignments
+                                .rows(*scope, doc_id)
+                                .map(|row| RaciCheck::new(&row))
+                        })
+                        .collect::<Vec<_>>()
+                });
+                for check in checks {
+                    if let Some((code, message)) = check.failure(rule) {
+                        out.push(doc_id, check.activity.clone(), severity, code, message);
                     }
                 }
             }

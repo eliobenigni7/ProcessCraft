@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ProcessCraft
+GenericName=BPMN process modeler
+Comment=Draw and analyse BPMN processes offline
+Exec=processcraft %f
+Icon=processcraft
+Terminal=false
+Categories=Office;FlowChart;
+Keywords=BPMN;Diagram;Workflow;

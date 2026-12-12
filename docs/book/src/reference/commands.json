@@ -5525,6 +5525,57 @@
        "severity"
       ],
       "type": "object"
+     },
+     {
+      "additionalProperties": false,
+      "properties": {
+       "severity": {
+        "$ref": "#/$defs/DiagnosticSeverity"
+       },
+       "type": {
+        "const": "raciResponsible",
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "severity"
+      ],
+      "type": "object"
+     },
+     {
+      "additionalProperties": false,
+      "properties": {
+       "severity": {
+        "$ref": "#/$defs/DiagnosticSeverity"
+       },
+       "type": {
+        "const": "raciSingleAccountable",
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "severity"
+      ],
+      "type": "object"
+     },
+     {
+      "additionalProperties": false,
+      "properties": {
+       "severity": {
+        "$ref": "#/$defs/DiagnosticSeverity"
+       },
+       "type": {
+        "const": "raciSeparateRoles",
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "severity"
+      ],
+      "type": "object"
      }
     ]
    },

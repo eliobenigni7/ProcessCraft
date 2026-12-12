@@ -298,7 +298,7 @@ fn fail(message: &str) -> ProjectSaveOutcome {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod tests {
     use super::*;
     use std::fs;
@@ -325,7 +325,7 @@ mod tests {
         let outcome = session.binding.writer.as_mut().unwrap().save_impl(
             &bytes,
             &mut |_, _| Ok(()),
-            |stage, target, backup, _| {
+            |_, stage, target, backup, _| {
                 fs::rename(target, backup)?;
                 fs::rename(stage, target)?;
                 Err(io::Error::other("injected late failure"))
@@ -372,7 +372,7 @@ mod tests {
         let outcome = destination.writer.as_mut().unwrap().save_impl(
             &bytes,
             &mut |_, _| Ok(()),
-            |stage, target, backup, _| {
+            |_, stage, target, backup, _| {
                 fs::copy(target, backup)?;
                 let _ = stage;
                 Err(io::Error::other("injected ambiguous failure"))

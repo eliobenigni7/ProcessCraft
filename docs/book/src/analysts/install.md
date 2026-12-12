@@ -2,18 +2,20 @@
 
 ## Get the app
 
-ProcessCraft 0.2.3 runs on Windows 10 and 11, 64-bit. The
-[release page](https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.2.3) has two files:
+For Linux x86_64, follow the [Linux installation guide](linux.md).
+
+### Windows x64
+
+ProcessCraft 0.3.0 runs on Windows 10 and 11, 64-bit. The
+[release page](https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.3.0) includes these Windows packages:
 
 | File | What it is |
 |---|---|
-| `processcraft-0.2.3-windows-x64.msi` | Installer. Installs for your account, without an administrator prompt, adds a Start menu entry and opens `.processcraft` files. |
-| `processcraft-0.2.3-windows-x64-portable.zip` | The same programs in a folder. Unzip and run `processcraft.exe`. Nothing is registered. |
+| `processcraft-0.3.0-windows-x64.msi` | Installer. Installs for your account, without an administrator prompt, adds a Start menu entry and opens `.processcraft` files. |
+| `processcraft-0.3.0-windows-x64-portable.zip` | The same programs in a folder. Unzip and run `processcraft.exe`. Nothing is registered. |
 
-The files are not signed, so Windows SmartScreen may say "Windows protected your PC". That means
-nobody has vouched for the publisher, not that something is wrong with the file. Choose **More info**,
-then **Run anyway**. The [download page](https://eliobenigni7.github.io/ProcessCraft/download.html)
-lists the SHA-256 checksums so you can check the file first.
+These builds are unsigned. Windows SmartScreen may show a warning. Verify the SHA-256
+digest against the release assets before running the installer or extracting the ZIP.
 
 ## The window
 
@@ -37,7 +39,6 @@ what to do next: press `1` to add a start event, or click **Add start event**.
 To open an existing BPMN file from another tool, use **File → Open…** (`Ctrl+O`) or **Import BPMN…**.
 See [Opening and exporting files](files.md).
 
-Save with `Ctrl+S`. A project is a single `.processcraft` file. Keep it on a local disk: saving is
-qualified on local NTFS drives only, not on network shares or synced folders.
+Save with `Ctrl+S`. A project is a single `.processcraft` file. Use a local filesystem, such as NTFS on Windows. Avoid network shares and synced folders.
 
 Next: [the procurement tutorial](tutorial.md).

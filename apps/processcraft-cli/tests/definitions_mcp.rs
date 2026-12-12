@@ -1,8 +1,10 @@
+mod common;
+use common::{Temp, command};
 use processcraft_core::model::{BpmnDocument, DefinitionsMetadata};
 use serde_json::{Value, json};
 use std::{
     io::{BufRead, BufReader, Write},
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
 };
 
 struct Server(Child);
@@ -16,8 +18,9 @@ impl Drop for Server {
 #[test]
 fn choreography_graph_commands_use_stdio_generation_pages_and_history() {
     use processcraft_core::ids::ElementIdentity;
+    let profile = Temp::new();
     let mut server = Server(
-        Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+        command(&profile.0)
             .args(["mcp", "--new", "Choreography graph"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -165,8 +168,9 @@ fn activity_commands_use_real_stdio_pages_and_exact_history() {
         bpmn_activity::{CallableMetadata, GlobalTask, GlobalTaskKind},
         ids::ElementIdentity,
     };
+    let profile = Temp::new();
     let mut server = Server(
-        Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+        command(&profile.0)
             .args(["mcp", "--new", "Activities"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -494,8 +498,9 @@ fn activity_commands_use_real_stdio_pages_and_exact_history() {
 #[test]
 fn definitions_metadata_uses_discovered_mcp_command_and_exact_history() {
     // No file grants: this exercises the shared in-memory engine on every platform.
+    let profile = Temp::new();
     let mut server = Server(
-        Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+        command(&profile.0)
             .args(["mcp", "--new", "Definitions"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

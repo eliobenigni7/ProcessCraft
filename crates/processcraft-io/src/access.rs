@@ -4,9 +4,12 @@
 //! document content. Creation validates the path (absolute local-disk, no UNC/device/ADS/link
 //! components) and pins its ancestor directories; the read/write helpers then act only on that
 //! one target.
+use crate::save::platform;
 use std::fs::File;
 use std::io;
-use std::path::{Component, Path, PathBuf, Prefix};
+#[cfg(not(target_os = "linux"))]
+use std::path::Prefix;
+use std::path::{Component, Path, PathBuf};
 
 /// Authority supplied by the trusted entry point, never by document content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,9 +20,10 @@ pub enum Access {
 
 /// Capability for exactly one local file. Creating a capability writes nothing.
 /// The caller is responsible for obtaining user/automation authorization first.
-/// M0 supports ordinary NTFS files under trusted directories only. Ancestor
-/// handles prevent their rename, but this is not a sandbox against another
-/// process running as the same user and deliberately swapping final entries.
+/// Only ordinary files in trusted directories are supported. Windows pins
+/// ancestors against rename. Linux checks pinned directory identities on use.
+/// These checks assume trusted directories and do not isolate hostile processes
+/// running as the same user.
 #[derive(Debug)]
 pub struct FileGrant {
     pub(crate) canonical_path: PathBuf,
@@ -29,8 +33,15 @@ pub struct FileGrant {
 }
 
 impl FileGrant {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn verify_parent(&self) -> io::Result<()> {
+        platform::verify_parent(&self.canonical_path, &self._directories)
+    }
+
     /// Read only the granted file, subject to the native archive size limit.
     pub fn read(&self) -> io::Result<Vec<u8>> {
+        #[cfg(target_os = "linux")]
+        self.verify_parent()?;
         crate::save::read_target(&self.canonical_path)?
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "granted file missing"))
     }
@@ -38,7 +49,9 @@ impl FileGrant {
     /// Read at most `max` bytes from the opened file, rejecting larger streams.
     pub fn read_limited(&self, max: usize) -> io::Result<Vec<u8>> {
         use std::io::Read;
-        let mut file = crate::save::windows::open_target(&self.canonical_path)?;
+        #[cfg(target_os = "linux")]
+        self.verify_parent()?;
+        let mut file = platform::open_target(&self.canonical_path)?;
         let mut bytes = Vec::new();
         (&mut file)
             .take((max as u64).saturating_add(1))
@@ -52,8 +65,17 @@ impl FileGrant {
         Ok(bytes)
     }
 
-    /// Compare pinned targets, including case, short-name and hard-link aliases.
+    /// Compare existing files by identity and new destinations by platform path semantics.
     pub fn same_target(&self, other: &Self) -> io::Result<bool> {
+        #[cfg(target_os = "linux")]
+        {
+            self.verify_parent()?;
+            other.verify_parent()?;
+            if self.canonical_path == other.canonical_path {
+                return Ok(true);
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
         if self
             .canonical_path
             .to_string_lossy()
@@ -61,7 +83,7 @@ impl FileGrant {
         {
             return Ok(true);
         }
-        crate::save::windows::same_file(&self.canonical_path, &other.canonical_path)
+        platform::same_file(&self.canonical_path, &other.canonical_path)
     }
     pub fn path(&self) -> &Path {
         &self.display_path
@@ -75,7 +97,10 @@ impl FileGrant {
                 "absolute file path required",
             ));
         }
+        #[cfg(target_os = "linux")]
+        let canonical = linux_path(path)?;
         // Reject UNC/device paths, ADS, dot traversal, and all link-bearing paths.
+        #[cfg(not(target_os = "linux"))]
         for (index, component) in path.components().enumerate() {
             match component {
                 Component::Prefix(prefix)
@@ -90,11 +115,24 @@ impl FileGrant {
                 }
             }
         }
-        let directories = crate::save::windows::pin_directories(path)?;
+        let directories = platform::pin_directories(path)?;
+        #[cfg(target_os = "linux")]
+        {
+            // Validate existing targets. Absence is allowed until a read or a
+            // save, as for the other supported platform. Never follow a link
+            // to get a "canonical" path for a new file.
+            match platform::open_target(&canonical) {
+                Ok(_) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+            platform::verify_parent(&canonical, &directories)?;
+        }
         // Validate before canonicalizing, so canonicalization cannot hide a
         // followed reparse point. Unify NTFS case/8.3 aliases for sidecar naming.
-        let canonical = match crate::save::windows::open_target(path) {
-            Ok(file) => crate::save::windows::canonical_file(&file)?,
+        #[cfg(not(target_os = "linux"))]
+        let canonical = match platform::open_target(path) {
+            Ok(file) => platform::canonical_file(&file)?,
             Err(error) if error.kind() == io::ErrorKind::NotFound => std::fs::canonicalize(
                 path.parent()
                     .ok_or_else(|| io::Error::other("missing parent"))?,
@@ -114,6 +152,26 @@ impl FileGrant {
     }
 }
 
+/// Normalize redundant separators and internal "." components without
+/// resolving symlinks or converting non-UTF-8 names to replacement characters.
+#[cfg(target_os = "linux")]
+fn linux_path(path: &Path) -> io::Result<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let bytes = path.as_os_str().as_bytes();
+    if bytes.contains(&0)
+        || bytes.ends_with(b"/")
+        || bytes.ends_with(b"/.")
+        || path.components().any(|c| matches!(c, Component::ParentDir))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "unsupported grant path",
+        ));
+    }
+    Ok(path.components().collect())
+}
+
+#[cfg(not(target_os = "linux"))]
 fn valid_name(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
     if name.ends_with([' ', '.']) || name.chars().any(|c| c < ' ' || "<>:\"/\\|?*".contains(c)) {

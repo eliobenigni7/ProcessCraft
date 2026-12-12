@@ -1,3 +1,5 @@
+mod common;
+use common::{Temp, command};
 use processcraft_core::{
     commands::{Envelope, Request, Session},
     model::ProjectData,
@@ -6,34 +8,16 @@ use processcraft_io::{Access, FileGrant, FileSession, native};
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::Output,
 };
 
-struct Temp(PathBuf);
 impl Temp {
-    fn new() -> Self {
-        let p =
-            std::env::temp_dir().join(format!("processcraft-cli-test-{}", uuid::Uuid::new_v4()));
-        fs::create_dir(&p).unwrap();
-        Self(p)
-    }
     fn path(&self, n: &str) -> PathBuf {
         self.0.join(n)
     }
 }
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 fn cli(args: &[&std::ffi::OsStr], profile: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
-        .args(args)
-        .env("APPDATA", profile)
-        .env("LOCALAPPDATA", profile)
-        .env("USERPROFILE", profile)
-        .output()
-        .unwrap()
+    command(profile).args(args).output().unwrap()
 }
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -367,7 +351,7 @@ fn oversized_batch_is_rejected_before_output() {
 fn indeterminate_save_subprocess_emits_reconciliation_and_exit_one() {
     let t = Temp::new();
     let out = t.path("out.pc");
-    let output = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let output = command(&t.0)
         .args([
             "run".as_ref(),
             "--new".as_ref(),
@@ -378,9 +362,6 @@ fn indeterminate_save_subprocess_emits_reconciliation_and_exit_one() {
             out.as_os_str(),
         ])
         .env("PROCESSCRAFT_TEST_INDETERMINATE", "1")
-        .env("APPDATA", &t.0)
-        .env("LOCALAPPDATA", &t.0)
-        .env("USERPROFILE", &t.0)
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
@@ -425,7 +406,7 @@ fn mcp_stdio_uses_real_handshake_and_shared_schema() {
     use std::process::Stdio;
     let t = Temp::new();
     let target = t.path("result.processcraft");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let mut child = command(&t.0)
         .args(["mcp", "--new", "MCP project"])
         .arg("--write-root")
         .arg(&t.0)
@@ -632,7 +613,7 @@ fn cli_import_and_export_bpmn_svg_png() {
     }
     use std::io::{BufRead, BufReader, Write};
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let mut child = command(&t.0)
         .arg("mcp")
         .arg("--in")
         .arg(&project)
@@ -685,9 +666,10 @@ fn cli_import_and_export_bpmn_svg_png() {
 
 #[test]
 fn mcp_discards_oversized_input_before_parsing() {
+    let t = Temp::new();
     use std::io::{BufRead, BufReader, Write};
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let mut child = command(&t.0)
         .args(["mcp", "--new", "bounded"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -718,13 +700,14 @@ fn mcp_discards_oversized_input_before_parsing() {
 #[cfg(windows)]
 #[test]
 fn mcp_attach_forwards_to_owner_session() {
+    let t = Temp::new();
     use std::io::{BufRead, BufReader, Write};
     use std::process::Stdio;
     let mut session = Session::new(ProjectData::new("Visible".into())).unwrap();
     let id = session.id();
     let (sender, owner) = processcraft_io::local_ipc::owner_queue(id.clone(), 4);
     let pipe = processcraft_io::windows_pipe::Server::start(sender).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let mut child = command(&t.0)
         .args([
             "mcp",
             "--attach",
@@ -799,9 +782,10 @@ fn mcp_attach_forwards_to_owner_session() {
 
 #[test]
 fn mcp_discards_duplicate_keys_before_sdk_parsing() {
+    let t = Temp::new();
     use std::io::{BufRead, BufReader, Write};
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let mut child = command(&t.0)
         .args(["mcp", "--new", "strict"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1244,7 +1228,7 @@ fn mcp_attributes_query_matches_cli_values() {
     use std::process::Stdio;
     let t = Temp::new();
     let saved = t.path("attributes.processcraft");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let mut child = command(&t.0)
         .args(["mcp", "--new", "MCP attributes"])
         .arg("--write-root")
         .arg(&t.0)
@@ -1345,7 +1329,7 @@ fn mcp_documents_and_conventions_queries_expose_ids_and_profile() {
     use std::process::Stdio;
     let t = Temp::new();
     let saved = t.path("documents.processcraft");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let mut child = command(&t.0)
         .args(["mcp", "--new", "MCP documents"])
         .arg("--write-root")
         .arg(&t.0)
@@ -1673,7 +1657,7 @@ fn validate_profile_file_overrides_the_stored_profile() {
 fn mcp_diagnostics(t: &Temp, name: &str) -> (serde_json::Value, serde_json::Value) {
     use std::io::{BufRead, BufReader, Write};
     use std::process::Stdio;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let mut child = command(&t.0)
         .args(["mcp", "--new", "MCP conventions"])
         .arg("--write-root")
         .arg(&t.0)
@@ -1913,4 +1897,72 @@ fn export_image_overlay_flags_draw_legend_and_leave_the_default_untouched() {
     // The mode flag without an attribute is a usage error.
     let (mode_only, _) = export("mode.svg", &["--overlay-mode", "badge"]);
     assert!(!mode_only.status.success());
+}
+
+#[test]
+fn handbook_respects_existing_destination() {
+    let t = Temp::new();
+    let input = t.path("source.processcraft");
+    let out = t.path("handbook.html");
+    fs::write(&out, "earlier edition").unwrap();
+    let result = cli(
+        &[
+            "export-handbook".as_ref(),
+            input.as_os_str(),
+            "--out".as_ref(),
+            out.as_os_str(),
+        ],
+        &t.0,
+    );
+    assert_eq!(result.status.code(), Some(4));
+    assert_eq!(fs::read_to_string(out).unwrap(), "earlier edition");
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+#[test]
+fn handbook_exports_a_saved_project() {
+    let t = Temp::new();
+    let input = t.path("source.processcraft");
+    assert!(run_new(&t, &input).status.success());
+    let out = t.path("handbook.html");
+    let result = cli(
+        &[
+            "export-handbook".as_ref(),
+            input.as_os_str(),
+            "--out".as_ref(),
+            out.as_os_str(),
+            "--acknowledge-diagnostics".as_ref(),
+        ],
+        &t.0,
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = fs::read_to_string(out).unwrap();
+    assert!(html.contains("Procurement") && html.contains("<svg"));
+}
+
+#[cfg(not(windows))]
+#[test]
+fn unsupported_gui_attachment_fails_before_starting_a_server() {
+    let t = Temp::new();
+    let result = command(&t.0)
+        .args([
+            "mcp",
+            "--attach",
+            "endpoint",
+            "--token",
+            "private-test-value",
+            "--session",
+            "id",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(1));
+    let message = String::from_utf8_lossy(&result.stderr);
+    assert!(message.contains("requires Windows"));
+    assert!(!message.contains("private-test-value"));
+    assert!(result.stdout.is_empty());
 }

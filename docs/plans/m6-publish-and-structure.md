@@ -15,7 +15,9 @@ the existing `FileGrant`/`WriterSession` path. The process map is a second, smal
 export contract), §16.1 (CLI), §17 (limits). Depends on [M5](m5-analyst-foundations.md): attributes
 (M5.1), RACI (M5.3) and the overlay (M5.4).
 
-**Status:** Planned; not started.
+**Status:** The 0.3.0 [HTML handbook](../book/src/analysts/handbook.md) implements part of M6.1.
+It publishes the entire project with browser search and print. The optional document subset,
+process map, semantic diff and full M6 acceptance remain open.
 
 ## Boundaries
 

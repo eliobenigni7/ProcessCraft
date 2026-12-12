@@ -20,10 +20,14 @@ live schemas.
   otherwise report that there is none and ask.
 - Permission to edit. If the user only asked for a review, stop after step 4 and report.
 
-The eight rules: `labelRequired`, `activityVerbObject` (word-list heuristic, see below),
+The eight recommended rules: `labelRequired`, `activityVerbObject` (word-list heuristic, see below),
 `gatewayFlowsLabelled`, `noImplicitSplitJoin`, `singleStartEnd`, `maxElements`,
 `requiredAttributes`, `dictionaryTerms`. Findings have codes such as `conventionActivityVerbObject`
 and `conventionRequiredAttribute`, a `severity`, the `documentId` and the `elementId` to act on.
+
+Optional RACI rules are `raciResponsible` (R present), `raciSingleAccountable` (exactly one A) and
+`raciSeparateRoles` (different roles for R and A). Report missing or conflicting assignments to the
+user. Never infer accountability or a lane role from the activity label.
 
 ## Tool sequence
 

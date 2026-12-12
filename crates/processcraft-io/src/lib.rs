@@ -3,6 +3,8 @@ mod access;
 mod activity_export;
 mod choreography_export;
 mod collaboration_export;
+#[cfg(target_os = "linux")]
+mod linux_user;
 mod ns;
 pub mod recovery;
 mod root_order_export;

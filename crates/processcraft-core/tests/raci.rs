@@ -463,3 +463,127 @@ fn raci_definitions_have_fixed_ids_and_are_valid_mutations() {
             .is_err()
     );
 }
+
+#[test]
+fn raci_policy_is_opt_in_selectable_and_undoable() {
+    use processcraft_core::{
+        conventions::ConventionsProfile,
+        validation::DiagnosticSeverity::{Error, Warning},
+    };
+    let mut session = session();
+    let profile: ConventionsProfile = serde_json::from_value(json!({"rules": [
+        {"type":"raciResponsible", "severity":"error"},
+        {"type":"raciSingleAccountable", "severity":"warning"},
+        {"type":"raciSeparateRoles", "severity":"error"}
+    ]}))
+    .unwrap();
+    let findings = |session: &Session| {
+        session
+            .snapshot()
+            .project
+            .diagnostics()
+            .into_iter()
+            .filter(|d| d.code.starts_with("conventionRaci"))
+            .map(|d| {
+                assert_eq!(d.document_id, doc());
+                (d.code, d.element_id.unwrap().to_string(), d.severity)
+            })
+            .collect::<Vec<_>>()
+    };
+    batch(
+        &mut session,
+        vec![
+            new_task("unassigned", "Check status"),
+            set(
+                "review",
+                RaciAttribute::Accountable,
+                vec![entry(PROCUREMENT), entry(FINANCE)],
+            ),
+        ],
+    );
+    assert!(findings(&session).is_empty());
+    assert!(!ConventionsProfile::recommended().uses_raci_rules());
+    batch(
+        &mut session,
+        vec![Mutation::SetConventionsProfile {
+            profile: Some(profile),
+        }],
+    );
+    let expected = vec![
+        ("conventionRaciResponsible", "unassigned".to_owned(), Error),
+        (
+            "conventionRaciSingleAccountable",
+            "review".to_owned(),
+            Warning,
+        ),
+        (
+            "conventionRaciSingleAccountable",
+            "unassigned".to_owned(),
+            Warning,
+        ),
+        ("conventionRaciSeparateRoles", "order".to_owned(), Error),
+    ];
+    assert_eq!(findings(&session), expected);
+    // Matrix badges and project diagnostics must agree for each activity.
+    let snapshot = session.snapshot();
+    let profile = snapshot.project.conventions.as_ref().unwrap();
+    let diagnostics = snapshot.project.diagnostics();
+    for row in &matrix(&session).rows {
+        let displayed = processcraft_core::conventions::raci_findings(row, profile);
+        let reported: Vec<_> = diagnostics
+            .iter()
+            .filter(|d| {
+                d.code.starts_with("conventionRaci")
+                    && d.element_id.as_ref() == Some(&row.key.xml_id)
+            })
+            .cloned()
+            .collect();
+        assert_eq!(displayed, reported);
+    }
+    apply(&mut session, Request::Undo);
+    assert!(findings(&session).is_empty());
+    apply(&mut session, Request::Redo);
+    assert_eq!(findings(&session), expected);
+}
+
+#[test]
+fn raci_separation_compares_role_targets_and_honors_external_profile() {
+    use processcraft_core::{
+        conventions::{ConventionRule, ConventionsProfile},
+        validation::DiagnosticSeverity::Warning,
+    };
+    let mut session = session();
+    let profile = ConventionsProfile {
+        rules: vec![ConventionRule::RaciSeparateRoles { severity: Warning }],
+    };
+    let conflicts = |session: &Session| {
+        session
+            .snapshot()
+            .project
+            .diagnostics_with(&profile)
+            .into_iter()
+            .filter(|d| d.code == "conventionRaciSeparateRoles")
+            .map(|d| d.element_id.unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(conflicts(&session), ["order"]);
+    batch(
+        &mut session,
+        vec![set(
+            "order",
+            RaciAttribute::Accountable,
+            vec![DictionaryTarget::Literal("Procurement".into())],
+        )],
+    );
+    assert!(conflicts(&session).is_empty());
+    batch(
+        &mut session,
+        vec![set(
+            "review",
+            RaciAttribute::Accountable,
+            vec![entry(REQUESTER), entry(FINANCE)],
+        )],
+    );
+    assert_eq!(conflicts(&session), ["review"]);
+    assert!(session.snapshot().project.conventions.is_none());
+}

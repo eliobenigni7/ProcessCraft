@@ -14,6 +14,7 @@ use processcraft_render::{Appearance, HitGeometry, Viewport};
 use std::sync::Arc;
 mod geometry;
 mod icons;
+mod minimap;
 mod render;
 #[cfg(test)]
 mod tests;
@@ -332,6 +333,8 @@ pub(super) struct CanvasState {
     search_focus: bool,
     /// Open replace popup (bpmn-js wrench menu).
     replace: Option<ReplaceMenu>,
+    /// Show the interactive overview of the active diagram. View state only.
+    pub(super) minimap: bool,
     /// Snap moved shapes to a 10 px grid (View menu).
     pub(super) grid_snap: bool,
     /// Palette entry being dragged onto the canvas.

@@ -272,8 +272,9 @@ impl ProcessCraft {
                     });
                 });
             });
+        let mut map_bottom = canvas.bottom() - INSET - TOOL - 14.0;
         if !snap.project.attribute_definitions.is_empty() || self.canvas.overlay.is_some() {
-            egui::Area::new(egui::Id::unique("processcraft-overlay-capsule"))
+            map_bottom = egui::Area::new(egui::Id::unique("processcraft-overlay-capsule"))
                 .order(egui::Order::Middle)
                 .pivot(egui::Align2::RIGHT_BOTTOM)
                 .fixed_pos(canvas.right_bottom() - Vec2::new(INSET, INSET + TOOL + 14.0))
@@ -281,14 +282,22 @@ impl ProcessCraft {
                     capsule_frame(theme).show(ui, |ui| {
                         self.overlay_capsule(ui, &snap.project, document.id, snap.generation);
                     });
-                });
+                })
+                .response
+                .rect
+                .top();
         }
-        // Empty diagram: one obvious first step under the "Build your process" message.
-        let empty = document
+        let diagram = document
             .diagrams
             .iter()
-            .find(|d| self.diagram_id.as_ref().is_none_or(|id| d.id == *id))
-            .is_some_and(|d| d.shapes.is_empty() && d.edges.is_empty());
+            .find(|d| self.diagram_id.as_ref().is_none_or(|id| d.id == *id));
+        if self.canvas.minimap
+            && let Some(diagram) = diagram
+        {
+            self.minimap_ui(ctx, canvas, map_bottom, diagram);
+        }
+        // Empty diagram: one obvious first step under the "Build your process" message.
+        let empty = diagram.is_some_and(|d| d.shapes.is_empty() && d.edges.is_empty());
         if empty && editable {
             egui::Area::new(egui::Id::unique("processcraft-empty-canvas"))
                 .order(egui::Order::Middle)

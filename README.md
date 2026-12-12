@@ -20,6 +20,7 @@
   <a href="https://eliobenigni7.github.io/ProcessCraft/docs/"><img alt="Documentation" src="https://img.shields.io/badge/docs-read-9a6400?style=flat-square&logo=mdbook&logoColor=white"></a>
   <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-9a6400?style=flat-square&logo=rust&logoColor=white">
   <img alt="Runs on Windows" src="https://img.shields.io/badge/runs%20on-Windows-f2a516?style=flat-square&logo=windows&logoColor=white">
+  <img alt="Linux x86_64 experimental" src="https://img.shields.io/badge/Linux%20x86__64-experimental-f2a516?style=flat-square&logo=linux">
   <img alt="BPMN 2.0" src="https://img.shields.io/badge/BPMN-2.0-9a6400?style=flat-square">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-9a6400?style=flat-square">
   <img alt="Agent-drivable over MCP and CLI" src="https://img.shields.io/badge/agents-MCP%20%C2%B7%20CLI-f2a516?style=flat-square">
@@ -40,11 +41,23 @@
   <a href="#license-and-credits">License and credits</a>
 </p>
 
-> [!NOTE]
-> **Pre-alpha (0.2).** ProcessCraft models and exchanges BPMN today. Version 0.2.3 is on the
-> [Releases](https://github.com/eliobenigni7/ProcessCraft/releases) page as an **unsigned** Windows
-> installer and portable ZIP; the project format may still change, and saving is so far qualified
-> only on Windows (local NTFS). [What works today](#what-works-today) says exactly what is and is not verified.
+## [Download ProcessCraft 0.3.0](https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.3.0)
+
+**Windows x64** · Choose the MSI installer or the portable ZIP. [Installation guide](docs/book/src/analysts/install.md)
+
+**Linux x86_64 (experimental)** · Download the tarball and its SHA-256 file. The desktop build requires glibc 2.39 or newer. [Linux guide](docs/book/src/analysts/linux.md)
+
+Packages are unsigned. This is pre-alpha software. Keep backups of your local project files.
+Projects that use the new RACI checks require a reader supporting `raci-conventions-v1`.
+
+### What's new in 0.3
+
+- Press **Ctrl+K** to find commands or create an editable process from one of [four templates](docs/book/src/analysts/templates.md).
+- Pan across a large diagram with the [minimap](docs/book/src/analysts/minimap.md).
+- Find undocumented activities on the [project dashboard](docs/book/src/analysts/dashboard.md) and check [RACI responsibilities](docs/book/src/analysts/conventions.md).
+- Publish a [self-contained HTML handbook](docs/book/src/analysts/handbook.md) with clickable diagrams from the desktop app or CLI.
+
+![Employee onboarding template and minimap in ProcessCraft on Linux](docs/images/linux-minimap.png)
 
 ## A look around
 
@@ -100,13 +113,22 @@ from processes built through the CLI or imported from Camunda Modeler.
 | **Structure** | Boundary events that follow their activity, attach/detach by dropping on an activity border, drop an element on a flow to insert it, lanes (add, split, resize, delete), auto-growing pools and sub-processes, collapse/expand, space tool (`S`) |
 | **Productivity** | Copy, cut, paste and duplicate with fresh IDs, select all, align and distribute, canvas search (`Ctrl+F`), auto-layout of a whole diagram with preview, undo/redo for everything |
 | **Analyst workbench** | Model library with folders and search, project dictionary with usages, activity table, problems panel, comments, checkpoints, reference comparison and restore |
+| **Analyst workflow (0.3)** | Start with one of four editable templates, navigate with the minimap or Ctrl+K, review documentation gaps on the project dashboard, validate RACI assignments and publish a self-contained HTML handbook from the app or CLI |
 | **Analyst foundations (0.2)** | Typed custom attributes (duration, cost, risk, dates, roles…) edited in the inspector and the table, modeling conventions with configurable rules, a RACI matrix with CSV export, and an attribute heatmap or badges on the canvas and in exports |
 | **Interchange** | BPMN 2.0 XML import/export with DI; typical Camunda Modeler and bpmn.io files open editable; SVG, PNG and PDF export |
 | **Automation** | `processcraft-cli` (batches, queries, validation with `--profile`/`--fail-on`, import/export, images, RACI, layout) and a local MCP server, standalone or attached to the open desktop session, with a [prompt pack](docs/prompts/README.md) for agents |
 
-Verified by about 1,250 automated tests and three quality gates (format, Clippy with warnings as
-errors, the full test suite). Not yet qualified: macOS and Linux, screen-reader support for the
+Verified by [more than 1,300 automated tests](docs/implementation/v0.3-linux.md) and three quality gates (format, Clippy with warnings as
+errors, the full test suite). Still to qualify are macOS, broader Linux desktop support, screen-reader support for the
 canvas, and formal performance targets on large models — see the [roadmap](#roadmap).
+
+## Try the 0.3 workflow
+
+1. Press **Ctrl+K**, type **purchase approval** and press **Enter**.
+2. Open **View → Minimap** to navigate the diagram. Add documentation to an activity.
+3. Choose **View → Project dashboard** to review coverage. Open a row to continue editing.
+4. Choose **Export → Export project handbook (HTML)…**. Review the export notes before sharing.
+   The [handbook guide](docs/book/src/analysts/handbook.md) covers printing and the CLI.
 
 ## Quick start
 
@@ -237,7 +259,7 @@ entry. `unsafe` code is forbidden except in three reviewed Windows adapters. The
   documented capability matrix.
 - **Interchange:** independent re-opening of exported files in other BPMN tools, broader coverage
   of vendor extension elements.
-- **Platforms:** macOS and Linux once dialogs, file locking, fonts and paths are qualified there.
+- **Platforms:** qualify Linux desktop portals and more distributions, then evaluate macOS.
 
 Plans live in [`docs/plans/`](docs/plans/); what was actually verified, with measured limits, is
 recorded in [`docs/implementation/`](docs/implementation/).

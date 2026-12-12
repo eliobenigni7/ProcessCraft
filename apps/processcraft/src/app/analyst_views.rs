@@ -209,6 +209,7 @@ impl ProcessCraft {
         let project = &snap.project;
         ui.spacing_mut().item_spacing = egui::vec2(12.0, 8.0);
         match self.view {
+            View::Dashboard => self.dashboard_ui(ui),
             View::Library => {
                 let library = queries::library_search(project, &self.library_filter);
                 ui.horizontal(|ui| {
@@ -216,6 +217,10 @@ impl ProcessCraft {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if crate::widgets::primary_button(ui, "New model").clicked() {
                             self.new_model();
+                        }
+                        self.templates_menu(ui);
+                        if ui.button("Dashboard").clicked() {
+                            self.open_dashboard();
                         }
                     });
                 });
@@ -939,10 +944,29 @@ impl ProcessCraft {
                 .weak(),
             );
         });
-        // Marked rows must be visible rows of this document and process.
-        self.attributes
-            .marked
-            .retain(|key| rows.iter().any(|row| row.key == *key));
+        // A table frame used to scan all nodes for every outgoing edge and
+        // all rows for every selection. Resolve each stable ID only once.
+        use std::collections::{HashMap, HashSet};
+        if !self.attributes.marked.is_empty() {
+            let visible: HashSet<_> = rows.iter().map(|r| &r.key).collect();
+            self.attributes.marked.retain(|key| visible.contains(key));
+        }
+        let selected_rows: HashSet<_> = self.attributes.marked.iter().collect();
+        let node_names: HashMap<_, _> = p
+            .nodes
+            .iter()
+            .filter_map(|n| {
+                Some((
+                    n.id.selector(),
+                    n.name.as_deref().filter(|s| !s.is_empty())?,
+                ))
+            })
+            .collect();
+        let lane_names: HashMap<_, _> = p
+            .lanes
+            .iter()
+            .map(|l| (l.id.selector(), l.name.as_deref().unwrap_or("—")))
+            .collect();
         let columns: Vec<&AttributeDefinition> = self
             .attributes
             .columns
@@ -955,8 +979,9 @@ impl ProcessCraft {
                 let lane = row
                     .lane
                     .as_ref()
-                    .and_then(|id| p.lanes.iter().find(|l| &l.id == id))
-                    .map_or("—", |l| l.name.as_deref().unwrap_or("—"));
+                    .and_then(|id| lane_names.get(id))
+                    .copied()
+                    .unwrap_or("—");
                 let systems = if row.systems.is_empty() {
                     "—".into()
                 } else {
@@ -971,16 +996,10 @@ impl ProcessCraft {
                     .outgoing
                     .iter()
                     .map(|flow| {
-                        let target = p.nodes.iter().find(|n| n.id == flow.target).map_or(
-                            "Unnamed element",
-                            |n| {
-                                if n.name.as_deref().is_none_or(str::is_empty) {
-                                    "Unnamed element"
-                                } else {
-                                    n.name.as_deref().unwrap_or("")
-                                }
-                            },
-                        );
+                        let target = node_names
+                            .get(&flow.target)
+                            .copied()
+                            .unwrap_or("Unnamed element");
                         match &flow.condition {
                             Some(c) if c.plain_text().is_none_or(|text| !text.is_empty()) => {
                                 format!(
@@ -1024,7 +1043,7 @@ impl ProcessCraft {
                     selected: if self.attributes.marked.is_empty() {
                         self.selected.as_ref() == Some(&row.key.xml_id)
                     } else {
-                        self.attributes.marked.contains(&row.key)
+                        selected_rows.contains(&row.key)
                     },
                 }
             })
@@ -1184,16 +1203,38 @@ impl ProcessCraft {
         type Cached = std::sync::Arc<(
             (String, u64, DocumentId, ElementSelector),
             Option<queries::RaciMatrix>,
+            std::collections::HashMap<ElementSelector, (bool, String)>,
         )>;
         let cached = ui
             .ctx()
             .data(|data| data.get_temp::<Cached>(slot))
             .filter(|cached| cached.0 == key);
         let cached = cached.unwrap_or_else(|| {
-            let fresh: Cached = std::sync::Arc::new((
-                key.clone(),
-                queries::raci_matrix(project, document, process),
-            ));
+            let matrix = queries::raci_matrix(project, document, process);
+            let mut issues = std::collections::HashMap::new();
+            if let (Some(matrix), Some(profile)) = (&matrix, &project.conventions)
+                && profile.uses_raci_rules()
+                && project
+                    .documents
+                    .iter()
+                    .any(|d| d.id == document && matches!(d.capability, Capability::Editable))
+            {
+                for row in &matrix.rows {
+                    let findings = processcraft_core::conventions::raci_findings(row, profile);
+                    if !findings.is_empty() {
+                        let error = findings
+                            .iter()
+                            .any(|d| d.severity == processcraft_core::DiagnosticSeverity::Error);
+                        let message = findings
+                            .into_iter()
+                            .map(|d| d.message)
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        issues.insert(row.key.xml_id.clone(), (error, message));
+                    }
+                }
+            }
+            let fresh: Cached = std::sync::Arc::new((key.clone(), matrix, issues));
             ui.ctx()
                 .data_mut(|data| data.insert_temp(slot, fresh.clone()));
             fresh
@@ -1201,6 +1242,7 @@ impl ProcessCraft {
         let Some(matrix) = &cached.1 else {
             return;
         };
+        let issues = &cached.2;
         // Roles added to the grid before they hold a letter: view state.
         let extra_slot = egui::Id::unique("raci_extra_roles");
         let mut extra: Vec<DictionaryEntryId> = ui
@@ -1251,6 +1293,13 @@ impl ProcessCraft {
                 }
             });
             export = ui.button("Export CSV").clicked();
+            if ui
+                .button("Conventions…")
+                .on_hover_text("Configure checks for responsible and accountable roles")
+                .clicked()
+            {
+                self.open_conventions();
+            }
             ui.label(
                 egui::RichText::new(
                     "R follows the role of the activity's lane. Click A, C or I to toggle; \
@@ -1289,12 +1338,23 @@ impl ProcessCraft {
                             ),
                         );
                         for row in &matrix.rows {
-                            ui.add_sized(
-                                [NAME_WIDTH, ROW],
-                                egui::Label::new(row.name.as_deref().unwrap_or("Unnamed activity"))
-                                    .truncate(),
-                            )
-                            .on_hover_text(format!("{} / {}", row.key.document_id, row.key.xml_id));
+                            let name = row.name.as_deref().unwrap_or("Unnamed activity");
+                            let mut tooltip =
+                                format!("{} / {}", row.key.document_id, row.key.xml_id);
+                            let label = if let Some((error, message)) = issues.get(&row.key.xml_id)
+                            {
+                                let (level, color) = if *error {
+                                    ("Error", self.theme.palette().danger)
+                                } else {
+                                    ("Warning", self.theme.palette().warning)
+                                };
+                                tooltip.push_str(&format!("\n{message}"));
+                                egui::RichText::new(format!("{level} · {name}")).color(color)
+                            } else {
+                                egui::RichText::new(name)
+                            };
+                            ui.add_sized([NAME_WIDTH, ROW], egui::Label::new(label).truncate())
+                                .on_hover_text(tooltip);
                         }
                     });
                     egui::ScrollArea::horizontal()

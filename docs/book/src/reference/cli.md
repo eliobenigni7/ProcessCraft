@@ -10,6 +10,7 @@ Every subcommand of `processcraft-cli`, with the help text it prints. `processcr
 - [`import-bpmn`](#import-bpmn)
 - [`export-bpmn`](#export-bpmn)
 - [`export-drawio`](#export-drawio)
+- [`export-handbook`](#export-handbook)
 - [`export-raci`](#export-raci)
 - [`mcp`](#mcp)
 - [`query`](#query)
@@ -145,6 +146,23 @@ Options:
       --out <OUT>                  .drawio file to write
       --overwrite                  Replace the output file if it exists
   -h, --help                       Print help
+```
+
+## export-handbook
+
+```text
+Publish all project models in a self-contained HTML handbook
+
+Usage: processcraft-cli export-handbook [OPTIONS] --out <OUT> <INPUT>
+
+Arguments:
+  <INPUT>  Input .processcraft project
+
+Options:
+      --out <OUT>                HTML file to write
+      --overwrite                Replace the output file if it exists
+      --acknowledge-diagnostics  Accept the export notes, including any omissions
+  -h, --help                     Print help
 ```
 
 ## export-raci

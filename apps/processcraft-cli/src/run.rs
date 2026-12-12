@@ -484,6 +484,39 @@ pub fn execute(command: Command) -> Result<(), Error> {
             out,
             overwrite,
         } => export_drawio_cli(&input, &document_id, &diagram_id, &out, overwrite),
+        Command::ExportHandbook {
+            input,
+            out,
+            overwrite,
+            acknowledge_diagnostics,
+        } => {
+            if out.exists() && !overwrite {
+                return Err(error(
+                    exit::CONFLICT,
+                    "output exists; --overwrite is required",
+                ));
+            }
+            distinct_files(&input, &out)?;
+            let loaded =
+                native::load_bytes(&read_native(&input)?).map_err(|e| error(exit::DATA, e))?;
+            let result = processcraft_render::export_handbook(&loaded.project)
+                .map_err(|e| error(exit::DATA, e))?;
+            if !acknowledge_diagnostics && !result.diagnostics.is_empty() {
+                return Err(error(
+                    exit::DATA,
+                    format!(
+                        "Review these notes before using --acknowledge-diagnostics:\n{}",
+                        result.diagnostics.join("\n")
+                    ),
+                ));
+            }
+            write_export(
+                &out,
+                &result.bytes,
+                json!({"diagnostics": result.diagnostics}),
+                !overwrite,
+            )
+        }
         Command::ExportRaci {
             input,
             document_id,

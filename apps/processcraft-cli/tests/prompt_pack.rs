@@ -7,6 +7,8 @@
 //!    independent agent run that had only the documents) replays through a fresh `processcraft-cli mcp --new` stdio session and ends
 //!    in a project that validates, has no `error` diagnostics under the recommended conventions
 //!    profile and matches the recorded element and attribute counts.
+mod common;
+use common::{Temp, command};
 use processcraft_core::{
     DiagnosticSeverity, commands::Request, conventions::ConventionsProfile, model::ProjectData,
 };
@@ -16,7 +18,7 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    process::{Child, ChildStdin, ChildStdout, Stdio},
 };
 
 const PROMPTS: [&str; 4] = [
@@ -40,17 +42,15 @@ struct Mcp {
     input: ChildStdin,
     output: BufReader<ChildStdout>,
     next: u64,
-    dir: PathBuf,
+    dir: Temp,
 }
 impl Mcp {
     fn start() -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("processcraft-prompts-{}", uuid::Uuid::new_v4()));
-        fs::create_dir(&dir).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+        let dir = Temp::new();
+        let mut child = command(&dir.0)
             .args(["mcp", "--new", "Prompt pack"])
             .arg("--write-root")
-            .arg(&dir)
+            .arg(&dir.0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -100,7 +100,6 @@ impl Drop for Mcp {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        let _ = fs::remove_dir_all(&self.dir);
     }
 }
 
@@ -200,7 +199,7 @@ fn prompt_examples_match_live_schemas() {
     let mut mcp = Mcp::start();
     let schemas = tool_schemas(&mut mcp);
     // The request protocol the CLI prints must be the schema the apply tool embeds.
-    let described = Command::new(env!("CARGO_BIN_EXE_processcraft-cli"))
+    let described = command(&mcp.dir.0)
         .args(["commands", "--json"])
         .output()
         .unwrap();
@@ -384,7 +383,7 @@ fn replay(prompt: &str) {
 
     // End state: save, reload, and check it independently of the tool replies.
     let after = mcp.call("inspect", json!({}));
-    let target = mcp.dir.join("final.processcraft");
+    let target = mcp.dir.0.join("final.processcraft");
     let saved = mcp.call(
         "save",
         json!({"sessionId":session,"requestId":"replay-save","expectedGeneration":after["generation"],"path":target,"overwrite":false}),

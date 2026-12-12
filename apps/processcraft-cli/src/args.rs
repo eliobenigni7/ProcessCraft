@@ -124,6 +124,20 @@ pub enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Publish all project models in a self-contained HTML handbook.
+    ExportHandbook {
+        /// Input .processcraft project.
+        input: PathBuf,
+        /// HTML file to write.
+        #[arg(long)]
+        out: PathBuf,
+        /// Replace the output file if it exists.
+        #[arg(long)]
+        overwrite: bool,
+        /// Accept the export notes, including any omissions.
+        #[arg(long)]
+        acknowledge_diagnostics: bool,
+    },
     /// Export the RACI matrix of one process as CSV (UTF-8 with BOM, CRLF).
     ExportRaci {
         /// Input .processcraft project.

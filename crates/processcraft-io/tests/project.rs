@@ -1,4 +1,4 @@
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 use processcraft_core::{
     commands::{Envelope, Mutation, Request, Session},
     model::ProjectData,
@@ -141,6 +141,7 @@ fn read_only_and_writer_ownership() {
     ));
 }
 #[test]
+#[cfg(windows)]
 fn not_content_indexed_is_preserved() {
     use std::os::windows::fs::MetadataExt;
     use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NOT_CONTENT_INDEXED;

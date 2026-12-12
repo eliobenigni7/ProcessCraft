@@ -1,5 +1,6 @@
 //! The window shell: menus, navigation rail, document header and tabs, bottom panel and the workbench layout.
 //! Also creates models and documents (`CreateDocument`, `CreateDiagram`, choreography creation) and routes between views.
+mod commands;
 use super::*;
 use crate::widgets::{self, Icon};
 use processcraft_core::ids::DocumentId;
@@ -313,6 +314,7 @@ mod choreography_graph_tests {
 
 #[derive(Default)]
 pub(super) struct ShellState {
+    commands: Option<commands::Palette>,
     session: String,
     tabs: Vec<DocumentId>,
     automation: bool,
@@ -331,24 +333,61 @@ pub(super) struct ShellState {
 const INFO_SECONDS: f32 = 4.0;
 
 impl ProcessCraft {
+    fn show_canvas(&mut self) -> bool {
+        if self.view != View::Model && !self.prepare_navigation() {
+            return false;
+        }
+        self.view = View::Model;
+        true
+    }
+
+    fn toggle_focus_mode(&mut self) {
+        let focused = self.view == View::Model && self.shell.focus;
+        if self.show_canvas() {
+            self.shell.focus = !focused;
+        }
+    }
+
+    fn reveal_panel(&mut self, tab: BottomTab) {
+        if self.show_canvas() {
+            self.shell.focus = false;
+            if tab == BottomTab::Comments {
+                self.open_comments();
+            }
+            self.shell.bottom = Some(tab);
+        }
+    }
+
+    fn toggle_bottom_panel(&mut self) {
+        if self.view == View::Model && !self.shell.focus && self.shell.bottom.is_some() {
+            self.shell.bottom = None;
+        } else {
+            self.reveal_panel(self.shell.bottom.unwrap_or(BottomTab::Problems));
+        }
+    }
+
+    fn shell_shortcuts(&mut self, ctx: &egui::Context) {
+        if self.shell.commands.is_some() {
+            return;
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Period)) {
+            self.toggle_focus_mode();
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::J)) {
+            self.toggle_bottom_panel();
+        }
+    }
+
     pub(super) fn workbench_ui(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.review_poll(&ctx);
+        self.shell_shortcuts(&ctx);
         let p = self.theme.palette();
         let snap = self.ctl.session.snapshot();
         let wide = ui.available_width() >= 980.0;
         let compact_height = ui.available_height() < 600.0;
         let toolbar_room = ui.available_width() >= 500.0;
         self.shell.wide = wide;
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Period)) {
-            self.shell.focus = !self.shell.focus;
-        }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::J)) {
-            self.shell.bottom = match self.shell.bottom {
-                Some(_) => None,
-                None => Some(BottomTab::Problems),
-            };
-        }
         let focus = self.shell.focus && self.view == View::Model;
         ui.spacing_mut().item_spacing.y = 0.0;
         let can_undo = snap.undo_count > 0 || self.has_drafts();
@@ -432,6 +471,11 @@ impl ProcessCraft {
                     self.edit_menu_items(ui);
                 });
                 ui.menu_button("View", |ui| {
+                    if ui.button("Project dashboard").clicked() {
+                        self.open_dashboard();
+                        ui.close();
+                    }
+                    ui.checkbox(&mut self.canvas.minimap, "Minimap");
                     if wide {
                         ui.checkbox(&mut self.show_left, "Project panel");
                         ui.checkbox(&mut self.show_right, "Properties panel");
@@ -439,11 +483,14 @@ impl ProcessCraft {
                         ui.checkbox(&mut self.shell.project, "Project panel");
                         ui.checkbox(&mut self.shell.properties, "Properties panel");
                     }
-                    let mut problems = self.shell.bottom.is_some();
-                    if ui.checkbox(&mut problems, "Bottom panel    Ctrl+J").changed() {
-                        self.shell.bottom = problems.then_some(BottomTab::Problems);
+                    let mut visible = self.view == View::Model && !focus && self.shell.bottom.is_some();
+                    if ui.checkbox(&mut visible, "Bottom panel    Ctrl+J").changed() {
+                        self.toggle_bottom_panel();
                     }
-                    ui.checkbox(&mut self.shell.focus, "Focus mode    Ctrl+.");
+                    let mut focused = focus;
+                    if ui.checkbox(&mut focused, "Focus mode    Ctrl+.").changed() {
+                        self.toggle_focus_mode();
+                    }
                     ui.checkbox(&mut self.canvas.grid_snap, "Snap to 10 px grid");
                     ui.checkbox(&mut self.canvas.space_tool, "Space tool (S)")
                         .on_hover_text("Drag on the canvas to insert space; drag back to remove it. Ctrl moves the shapes before the line.");
@@ -485,12 +532,11 @@ impl ProcessCraft {
                         ui.close();
                     }
                     if ui.button("Element comments…").clicked() {
-                        self.open_comments();
-                        self.shell.bottom = Some(BottomTab::Comments);
+                        self.reveal_panel(BottomTab::Comments);
                         ui.close();
                     }
                     if ui.button("Checkpoints and reference…").clicked() {
-                        self.shell.bottom = Some(BottomTab::Revisions);
+                        self.reveal_panel(BottomTab::Revisions);
                         ui.close();
                     }
                     ui.separator();
@@ -498,13 +544,18 @@ impl ProcessCraft {
                         self.new_model();
                         ui.close();
                     }
+                    self.templates_menu(ui);
                     self.model_selectors(ui);
                     if ui.button("Validate model").clicked() {
-                        self.shell.bottom = Some(BottomTab::Problems);
+                        self.reveal_panel(BottomTab::Problems);
                         ui.close();
                     }
                 });
                 ui.menu_button("Tools", |ui| {
+                    if ui.button("Command palette…    Ctrl+K").clicked() {
+                        self.open_command_palette();
+                        ui.close();
+                    }
                     if ui.button("Settings…").clicked() {
                         self.shell.automation = true;
                         ui.close();
@@ -977,6 +1028,12 @@ impl ProcessCraft {
             }
         }
     }
+    pub(super) fn open_dashboard(&mut self) {
+        if self.prepare_navigation() {
+            self.view = View::Dashboard;
+        }
+    }
+
     pub(super) fn prepare_navigation(&mut self) -> bool {
         if self.collaboration.has_draft() {
             self.ctl.error = "Apply or discard the collaboration draft before navigating.".into();
@@ -1058,11 +1115,8 @@ impl ProcessCraft {
                     self.shell.project = !self.shell.project;
                 }
             }
-            if widgets::icon_button(ui, Icon::Focus, "Focus mode (Ctrl+.)", self.shell.focus)
-                .clicked()
-            {
-                self.shell.focus = !self.shell.focus;
-                self.view = View::Model;
+            if widgets::icon_button(ui, Icon::Focus, "Focus mode (Ctrl+.)", false).clicked() {
+                self.toggle_focus_mode();
             }
         });
     }
@@ -1772,91 +1826,101 @@ use crate::effects::ExportKind;
 impl ProcessCraft {
     fn interchange_ui(&mut self, ui: &mut egui::Ui, include_import: bool) {
         let ctx = ui.ctx().clone();
-        ui.add_enabled_ui(
-            !self.effects.busy()
-                && self.export_ready.is_none()
-                && self.export_uncertain.is_none()
-                && self.export_lost.is_none()
-                && self.after_save.is_none()
-                && self.confirm.is_none(),
-            |ui| {
-                if include_import
-                    && ui.button("Import BPMN…").clicked()
-                    && self.commit_draft()
-                    && self.commit_dictionary_draft()
-                    && let Some(path) = rfd::FileDialog::new()
-                        .add_filter("BPMN", &["bpmn", "xml"])
-                        .pick_file()
-                {
-                    self.effects.import(
-                        ctx.clone(),
-                        path,
-                        self.ctl.session.id(),
-                        self.ctl.session.snapshot().generation,
-                    );
+        ui.add_enabled_ui(self.can_export(), |ui| {
+            if include_import
+                && ui.button("Import BPMN…").clicked()
+                && self.commit_draft()
+                && self.commit_dictionary_draft()
+                && let Some(path) = rfd::FileDialog::new()
+                    .add_filter("BPMN", &["bpmn", "xml"])
+                    .pick_file()
+            {
+                self.effects.import(
+                    ctx.clone(),
+                    path,
+                    self.ctl.session.id(),
+                    self.ctl.session.snapshot().generation,
+                );
+            }
+            if self.canvas.overlay.is_some() {
+                ui.checkbox(
+                    &mut self.canvas.export_overlay,
+                    "Include overlay and legend",
+                );
+            }
+            for (label, format) in [
+                ("Export project handbook (HTML)…", ExportKind::Handbook),
+                ("Export BPMN…", ExportKind::Bpmn),
+                ("Export draw.io…", ExportKind::Drawio),
+                (
+                    "Export SVG…",
+                    ExportKind::Image(processcraft_render::ExportFormat::Svg),
+                ),
+                (
+                    "Export PNG…",
+                    ExportKind::Image(processcraft_render::ExportFormat::Png),
+                ),
+                (
+                    "Export PDF…",
+                    ExportKind::Image(processcraft_render::ExportFormat::Pdf),
+                ),
+            ] {
+                if ui.button(label).clicked() {
+                    self.export_document(&ctx, format);
                 }
-                if self.canvas.overlay.is_some() {
-                    ui.checkbox(
-                        &mut self.canvas.export_overlay,
-                        "Include overlay and legend",
-                    );
-                }
-                for (label, format) in [
-                    ("Export BPMN…", ExportKind::Bpmn),
-                    ("Export draw.io…", ExportKind::Drawio),
-                    (
-                        "Export SVG…",
-                        ExportKind::Image(processcraft_render::ExportFormat::Svg),
-                    ),
-                    (
-                        "Export PNG…",
-                        ExportKind::Image(processcraft_render::ExportFormat::Png),
-                    ),
-                    (
-                        "Export PDF…",
-                        ExportKind::Image(processcraft_render::ExportFormat::Pdf),
-                    ),
-                ] {
-                    if ui.button(label).clicked()
-                        && self.commit_draft()
-                        && self.commit_dictionary_draft()
-                    {
-                        let snap = self.ctl.session.snapshot();
-                        if let Some(doc) = self.current_document(&snap) {
-                            let diagram = doc
-                                .diagrams
-                                .iter()
-                                .find(|d| self.diagram_id.as_ref().is_none_or(|id| &d.id == id))
-                                .map(|d| d.id.selector());
-                            let appearance = if self.theme == Theme::Dark {
-                                Appearance::Dark
-                            } else {
-                                Appearance::Light
-                            };
-                            let overlay = if self.canvas.export_overlay {
-                                self.canvas.overlay_for(
-                                    &self.ctl.session.id(),
-                                    snap.generation,
-                                    &snap.project,
-                                    doc.id,
-                                )
-                            } else {
-                                None
-                            };
-                            self.effects.export(
-                                ctx.clone(),
-                                snap.project.clone(),
-                                doc.id,
-                                diagram,
-                                format,
-                                appearance,
-                                overlay,
-                            );
-                        }
-                    }
-                }
-            },
-        );
+            }
+        });
+    }
+
+    fn can_export(&self) -> bool {
+        !self.effects.busy()
+            && self.export_ready.is_none()
+            && self.export_uncertain.is_none()
+            && self.export_lost.is_none()
+            && self.after_save.is_none()
+            && self.confirm.is_none()
+    }
+
+    pub(super) fn export_document(&mut self, ctx: &egui::Context, format: ExportKind) {
+        if !self.can_export() || !self.commit_draft() || !self.commit_dictionary_draft() {
+            return;
+        }
+        let snap = self.ctl.session.snapshot();
+        if matches!(format, ExportKind::Handbook) {
+            self.effects.handbook(ctx.clone(), snap.project);
+            return;
+        }
+        if let Some(doc) = self.current_document(&snap) {
+            let diagram = doc
+                .diagrams
+                .iter()
+                .find(|d| self.diagram_id.as_ref().is_none_or(|id| &d.id == id))
+                .map(|d| d.id.selector());
+            let appearance = if self.theme == Theme::Dark {
+                Appearance::Dark
+            } else {
+                Appearance::Light
+            };
+            let overlay = if self.canvas.export_overlay {
+                self.canvas.overlay_for(
+                    &self.ctl.session.id(),
+                    snap.generation,
+                    &snap.project,
+                    doc.id,
+                )
+            } else {
+                None
+            };
+            self.effects.export(
+                ctx.clone(),
+                snap.project.clone(),
+                doc.id,
+                diagram,
+                format,
+                appearance,
+                overlay,
+            );
+        }
     }
     fn automation_ui(&mut self, ui: &mut egui::Ui) {
         #[cfg(windows)]
@@ -2238,6 +2302,44 @@ mod tests {
         }
     }
     #[test]
+    fn handbook_worker_publishes_all_templates_from_one_snapshot() {
+        let mut app = ProcessCraft::default();
+        for index in 0..templates::TEMPLATES.len() {
+            app.template_model(index);
+        }
+        let before = app.ctl.session.snapshot();
+        app.open_dashboard();
+        assert_eq!(app.view, View::Dashboard);
+        let ctx = egui::Context::default();
+        app.export_document(&ctx, ExportKind::Handbook);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            match app.effects.poll() {
+                Some(crate::effects::ResultValue::Export {
+                    bytes,
+                    extension,
+                    report,
+                }) => {
+                    let html = String::from_utf8(bytes).unwrap();
+                    assert_eq!(extension, "html");
+                    assert!(!report.is_empty());
+                    for template in templates::TEMPLATES {
+                        assert!(html.contains(template.title), "{}", template.title);
+                    }
+                    break;
+                }
+                Some(crate::effects::ResultValue::Failed(message)) => panic!("{message}"),
+                Some(_) => panic!("unexpected worker result"),
+                None => {
+                    assert!(std::time::Instant::now() < deadline);
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+            }
+        }
+        assert_eq!(before.content_id, app.ctl.session.snapshot().content_id);
+    }
+
+    #[test]
     fn short_viewport_keeps_canvas_usable_in_both_themes() {
         let mut app = ProcessCraft::default();
         let context = egui::Context::default();
@@ -2287,7 +2389,13 @@ mod tests {
             app.apply_theme(&context);
             for width in [320.0, 720.0, 1440.0] {
                 app.shell.properties = width < 980.0;
-                for view in [View::Model, View::Library, View::Dictionary, View::Table] {
+                for view in [
+                    View::Model,
+                    View::Library,
+                    View::Dashboard,
+                    View::Dictionary,
+                    View::Table,
+                ] {
                     app.view = view;
                     let mut output = context.run_ui(
                         egui::RawInput {

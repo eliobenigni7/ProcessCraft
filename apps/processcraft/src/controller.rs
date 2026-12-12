@@ -477,7 +477,7 @@ mod lifecycle {
         ctl.session.mark_saved(old);
         assert!(ctl.session.snapshot().dirty);
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn old_save_acknowledgement_is_reconciled() {
         let dir = std::env::temp_dir().join(format!("processcraft-old-{}", uuid::Uuid::new_v4()));
@@ -569,7 +569,7 @@ mod lifecycle {
         ]);
         assert!(ok, "{}", ctl.error);
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn asynchronous_first_save_writes_captured_snapshot() {
         let dir =
@@ -620,7 +620,7 @@ mod lifecycle {
         assert_eq!(ctl.unmatched.len(), 1);
         assert!(!ctl.can_transition());
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn forged_receipt_is_retained_and_does_not_mark_saved() {
         let dir =
@@ -655,7 +655,7 @@ mod lifecycle {
         assert!(!ctl.apply(Request::Undo));
         assert_eq!(ctl.error, "Change could not be applied: nothing to undo");
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn loaded_project_is_bound_to_its_session() {
         let dir = std::env::temp_dir().join(format!("processcraft-load-{}", uuid::Uuid::new_v4()));

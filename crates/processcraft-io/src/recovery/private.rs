@@ -21,7 +21,7 @@ pub fn create_or_verify(path: &Path) -> io::Result<()> {
         .parent()
         .ok_or_else(|| io::Error::other("missing recovery parent"))?;
     fs::create_dir_all(parent)?;
-    let _pins = crate::save::windows::pin_directories(path)?;
+    let _pins = crate::save::platform::pin_directories(path)?;
     let mut token = std::ptr::null_mut();
     // SAFETY: `token` is a valid out-pointer; the pseudo-handle from GetCurrentProcess needs no close.
     if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
@@ -114,7 +114,7 @@ pub fn create_or_verify(path: &Path) -> io::Result<()> {
     {
         return Err(error);
     }
-    let pins = crate::save::windows::pin_directories(&path.join("pin"))?;
+    let pins = crate::save::platform::pin_directories(&path.join("pin"))?;
     let _ = pins
         .first()
         .ok_or_else(|| io::Error::other("missing directory handle"))?;

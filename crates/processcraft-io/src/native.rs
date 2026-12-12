@@ -46,6 +46,8 @@ const QUALIFIED_BOUNDARY_CAPABILITY: &str = "bpmn-qualified-boundary-reference-v
 const ANALYST_ATTRIBUTES_CAPABILITY: &str = "analyst-attributes-v1";
 const MODELING_CONVENTIONS_CAPABILITY: &str = "modeling-conventions-v1";
 
+const RACI_CONVENTIONS_CAPABILITY: &str = "raci-conventions-v1";
+
 const BASE_CAPABILITIES: &[&str] = &["comments", "checkpoints"];
 
 /// The persistent content of the live project or of one frozen checkpoint.
@@ -56,7 +58,7 @@ struct Scope<'a> {
     comments: &'a [Comment],
     attribute_definitions: &'a [AttributeDefinition],
     attribute_values: &'a [AttributeAssignment],
-    has_conventions: bool,
+    conventions: Option<&'a ConventionsProfile>,
 }
 
 macro_rules! scope {
@@ -68,7 +70,7 @@ macro_rules! scope {
             comments: &$x.comments,
             attribute_definitions: &$x.attribute_definitions,
             attribute_values: &$x.attribute_values,
-            has_conventions: $x.conventions.is_some(),
+            conventions: $x.conventions.as_ref(),
         }
     };
 }
@@ -168,8 +170,16 @@ const CAPABILITIES: &[Capability] = &[
     },
     Capability {
         name: MODELING_CONVENTIONS_CAPABILITY,
-        used: |s| s.has_conventions,
+        used: |s| s.conventions.is_some(),
         refusal: "modeling conventions require capability",
+    },
+    Capability {
+        name: RACI_CONVENTIONS_CAPABILITY,
+        used: |s| {
+            s.conventions
+                .is_some_and(ConventionsProfile::uses_raci_rules)
+        },
+        refusal: "RACI conventions require capability",
     },
 ];
 const MIMETYPE_ENTRY_LIMIT: usize = 128;
@@ -975,6 +985,7 @@ mod limit_tests {
             QUALIFIED_BOUNDARY_CAPABILITY,
             ANALYST_ATTRIBUTES_CAPABILITY,
             MODELING_CONVENTIONS_CAPABILITY,
+            RACI_CONVENTIONS_CAPABILITY,
         ];
         assert_eq!(CAPABILITIES.len(), constants.len());
         for name in constants {

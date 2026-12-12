@@ -5,6 +5,12 @@
 # For analysts
 
 - [Install and first launch](analysts/install.md)
+- [Linux installation](analysts/linux.md)
+- [Command palette](analysts/command-palette.md)
+- [Model templates](analysts/templates.md)
+- [Project dashboard](analysts/dashboard.md)
+- [Minimap](analysts/minimap.md)
+- [Project handbook](analysts/handbook.md)
 - [Tutorial: a procurement process](analysts/tutorial.md)
 - [Drawing on the canvas](analysts/modeling.md)
 - [Attributes, heatmaps and the activity table](analysts/attributes.md)
