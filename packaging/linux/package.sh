@@ -52,6 +52,9 @@ install -m 644 "$root/packaging/linux/processcraft.desktop" "$root/LICENSE" "$bu
 install -m 644 "$root/docs/book/src/analysts/linux.md" "$bundle/README.md"
 install -m 644 "$root/assets/app-icon/processcraft-256.png" "$bundle/processcraft.png"
 install -m 644 "$root/assets/fonts/"*.txt "$root/assets/fonts/ATTRIBUTION.md" "$bundle/licenses/"
+install -m 644 "$root/assets/ui-icons/LICENSE" "$bundle/licenses/Lucide-LICENSE.txt"
+python3 -I "$root/scripts/third_party_licenses.py" --target x86_64-unknown-linux-gnu \
+    --out "$bundle/licenses/THIRD-PARTY-LICENSES.txt"
 
 archive="$name.tar.gz"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@${SOURCE_DATE_EPOCH:-0}" \

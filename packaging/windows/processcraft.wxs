@@ -83,10 +83,9 @@
       </Component>
     </ComponentGroup>
 
-    <!-- The embedded fonts' OFL licences and attribution. -->
+    <!-- Licences of the embedded fonts, icons and Rust crates, staged by package.ps1. -->
     <ComponentGroup Id="Licenses" Directory="LicensesFolder">
-      <Files Include="$(var.RootDir)\assets\fonts\*.txt" />
-      <Files Include="$(var.RootDir)\assets\fonts\ATTRIBUTION.md" />
+      <Files Include="$(var.BinDir)\licenses\**" />
     </ComponentGroup>
   </Fragment>
 </Wix>

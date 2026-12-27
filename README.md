@@ -289,11 +289,12 @@ Third-party material keeps its own license:
 
 - **Noto Sans** fonts in [`assets/fonts/`](assets/fonts/): SIL Open Font License 1.1
   ([attribution](assets/fonts/ATTRIBUTION.md)).
-- **Lucide** icons in the design prototype: ISC License
-  ([`design/assets/lucide/LICENSE`](design/assets/lucide/LICENSE)).
+- **Lucide** icons in the app and in the design prototype: ISC License
+  ([`assets/ui-icons/LICENSE`](assets/ui-icons/LICENSE)).
 - **OMG BPMN 2.0.2 schemas** in [`tests/fixtures/bpmn20-schema/`](tests/fixtures/bpmn20-schema/):
   © Object Management Group, included unmodified only to verify import and export.
-- Rust dependencies are fetched by Cargo under their own licenses.
+- Rust dependencies are fetched by Cargo under their own licenses. The packages include the license
+  texts of the crates in `licenses/THIRD-PARTY-LICENSES.txt`.
 
 ProcessCraft builds on [craft-libs](https://github.com/storytold/craft-libs) and the egui/winit
 forks of the open-source Crafting Apps, and its modeling interactions follow the behavior of

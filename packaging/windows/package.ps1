@@ -72,6 +72,15 @@ New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 foreach ($exe in 'processcraft.exe', 'processcraft-cli.exe') { Copy-Item (Join-Path $Bin $exe) $Stage }
 Invoke-Sign @((Join-Path $Stage 'processcraft.exe'), (Join-Path $Stage 'processcraft-cli.exe'))
 
+# Licences of what the programs embed: fonts, icons and the Rust crates linked in.
+$Licenses = Join-Path $Stage 'licenses'
+New-Item -ItemType Directory -Force -Path $Licenses | Out-Null
+Copy-Item (Join-Path $Root 'assets\fonts\*.txt'), (Join-Path $Root 'assets\fonts\ATTRIBUTION.md') $Licenses
+Copy-Item (Join-Path $Root 'assets\ui-icons\LICENSE') (Join-Path $Licenses 'Lucide-LICENSE.txt')
+Invoke-Native 'third-party licences' {
+  python -I (Join-Path $Root 'scripts\third_party_licenses.py') --target $Target --out (Join-Path $Licenses 'THIRD-PARTY-LICENSES.txt')
+}
+
 # Wizard art from the app icon (24-bit BMPs, as WixUI requires): a 493x58 banner across the inner
 # pages (their title is drawn over its left side, so that stays white) and a 493x312 backdrop for
 # the Welcome and Finish pages (their text sits on the right; the left 164 px are ours).
@@ -119,10 +128,10 @@ Invoke-Sign @($Msi)
 # Portable zip: the same binaries plus licences.
 $Portable = Join-Path $TargetDir "windows-package\processcraft-$Version-windows-x64-portable"
 Remove-Item -Recurse -Force $Portable -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path (Join-Path $Portable 'licenses') | Out-Null
+New-Item -ItemType Directory -Force -Path $Portable | Out-Null
 Copy-Item (Join-Path $Stage '*.exe') $Portable
 Copy-Item (Join-Path $Root 'LICENSE'), (Join-Path $Root 'README.md') $Portable
-Copy-Item (Join-Path $Root 'assets\fonts\*.txt'), (Join-Path $Root 'assets\fonts\ATTRIBUTION.md') (Join-Path $Portable 'licenses')
+Copy-Item -Recurse $Licenses $Portable
 $Zip = Join-Path $Dist "processcraft-$Version-windows-x64-portable.zip"
 Remove-Item -Force $Zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $Portable -DestinationPath $Zip

@@ -31,6 +31,8 @@ versions; such changes are listed here.
 
 ### Fixed
 
+- The installer and the archives now include the licenses of the interface icons and of the Rust
+  crates in the programs; they had only those of the fonts.
 - A collapsed sub-process with its own diagram could not be deleted.
 - BPMN export refused larger models, for example 320 tasks with a diagram or 150 tasks with five
   attribute values each, and BPMN import opened files of that size as read-only preserved source.
