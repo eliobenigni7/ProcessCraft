@@ -7,6 +7,8 @@ versions; such changes are listed here.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
 ### Added
 
 - Process maps: a landscape of management, core and support processes whose items open models or other
@@ -208,7 +210,8 @@ First public prerelease: an unsigned Windows build (MSI installer and portable Z
   server, standalone or attached to the open desktop session.
 - Per-user Windows installer with file association.
 
-[Unreleased]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/eliobenigni7/ProcessCraft/compare/v0.2.1...v0.2.2
