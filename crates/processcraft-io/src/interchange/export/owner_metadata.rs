@@ -11,7 +11,7 @@ use processcraft_core::model::*;
 use quick_xml::XmlVersion;
 use quick_xml::events::Event;
 use quick_xml::name::{QName, ResolveResult};
-use quick_xml::reader::NsReader;
+use quick_xml::reader::{NsReader, Reader};
 use std::collections::BTreeMap;
 // Process documentation is fully represented; reject all other common metadata until each
 // owner has a qualified serializer, rather than silently discarding native fields.
@@ -341,6 +341,61 @@ pub(super) fn restore_owner_defaults(
     }
     Some(result)
 }
+/// Removes every namespace declaration that repeats the binding already in scope. The bindings
+/// visible on each element, which the round-trip check compares, stay the same; without this a
+/// large model exceeds the parser's own limit on declarations per document.
+// ponytail: prefixes first declared on a leaf still count once per leaf (`xsi` and `bpmn` on typed
+// conditions, `pc` on `pc:attributes`), so about 510 conditional flows or 1,000 owners of values
+// reach the limit. Declaring them on the root would change captured extension contexts.
+pub(super) fn drop_redundant_namespaces(xml: &str) -> Option<String> {
+    let mut reader = Reader::from_reader(xml.as_bytes());
+    // Bindings in scope, innermost last, and how many of them each open element found.
+    let mut scope: Vec<(String, String)> = Vec::new();
+    let mut open = Vec::new();
+    let mut result = String::with_capacity(xml.len());
+    loop {
+        let start = usize::try_from(reader.buffer_position()).ok()?;
+        let event = reader.read_event().ok()?;
+        let end = usize::try_from(reader.buffer_position()).ok()?;
+        let source = xml.get(start..end)?;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let mut tag = source.to_owned();
+                let outer = scope.len();
+                for attribute in element.attributes() {
+                    let attribute = attribute.ok()?;
+                    if attribute.key.as_namespace_binding().is_none() {
+                        continue;
+                    }
+                    let (key, value) = (attribute.key.0, attribute.value.as_ref());
+                    let current = scope[..outer].iter().rev().find(|(k, _)| k == key);
+                    let redundant = match current {
+                        Some((_, uri)) => uri == value,
+                        None => key == "xmlns" && value.is_empty(),
+                    };
+                    if redundant {
+                        // The writer escapes quotes in values, so this text is the declaration.
+                        tag = tag.replacen(&format!(" {key}=\"{value}\""), "", 1);
+                    } else {
+                        scope.push((key.to_owned(), value.to_owned()));
+                    }
+                }
+                if source.ends_with("/>") {
+                    scope.truncate(outer);
+                } else {
+                    open.push(outer);
+                }
+                result.push_str(&tag);
+            }
+            Event::End(_) => {
+                scope.truncate(open.pop()?);
+                result.push_str(source);
+            }
+            Event::Eof => return Some(result),
+            _ => result.push_str(source),
+        }
+    }
+}
 pub(super) fn insert_owner_metadata(
     xml: &str,
     mut pending: BTreeMap<String, PendingBase>,
@@ -574,4 +629,37 @@ pub(super) fn insert_owner_metadata(
         result.replace_range(start..end, &replacement);
     }
     Some(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::drop_redundant_namespaces;
+
+    #[test]
+    fn only_declarations_that_repeat_the_scope_are_dropped() {
+        for (source, expected) in [
+            // Repeated by a child and by a grandchild.
+            (
+                r#"<a xmlns="u" xmlns:p="v"><b xmlns="u" id="1"><p:c xmlns:p="v"/></b></a>"#,
+                r#"<a xmlns="u" xmlns:p="v"><b id="1"><p:c/></b></a>"#,
+            ),
+            // A sibling's declaration is out of scope; a shadowed prefix is declared again.
+            (
+                r#"<a><p:b xmlns:p="v"/><p:b xmlns:p="v"><p:c xmlns:p="w"><p:d xmlns:p="v"/></p:c></p:b></a>"#,
+                r#"<a><p:b xmlns:p="v"/><p:b xmlns:p="v"><p:c xmlns:p="w"><p:d xmlns:p="v"/></p:c></p:b></a>"#,
+            ),
+            // Undeclaring the default namespace matters only below a declared one.
+            (
+                r#"<a xmlns=""><b xmlns="u"><c xmlns=""/></b></a>"#,
+                r#"<a><b xmlns="u"><c xmlns=""/></b></a>"#,
+            ),
+            // Text that looks like a declaration stays.
+            (
+                r#"<a xmlns:p="v" n=" xmlns:p=&quot;v&quot;"> xmlns:p="v"<!-- xmlns:p="v" --></a>"#,
+                r#"<a xmlns:p="v" n=" xmlns:p=&quot;v&quot;"> xmlns:p="v"<!-- xmlns:p="v" --></a>"#,
+            ),
+        ] {
+            assert_eq!(drop_redundant_namespaces(source).as_deref(), Some(expected));
+        }
+    }
 }

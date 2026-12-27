@@ -728,3 +728,61 @@ fn conventions_are_reported_without_changing_bpmn_content() {
             .any(|note| note.contains("RACI validation"))
     );
 }
+
+/// 400 tasks with five values each and a diagram: repeating a namespace declaration per value,
+/// shape or waypoint would exceed the parser's own limit of 1,024 and refuse the export.
+#[test]
+fn large_models_with_values_and_a_diagram_stay_within_the_namespace_limit() {
+    const TASKS: usize = 400;
+    for coloured_every in [TASKS + 1, 2] {
+        let mut tasks = String::new();
+        let mut diagram = String::new();
+        for i in 0..TASKS {
+            tasks.push_str(&format!("<task id=\"t{i}\" name=\"T{i}\"/>"));
+            let colour = if (i + 1) % coloured_every == 0 {
+                " bioc:stroke=\"#ff0000\""
+            } else {
+                ""
+            };
+            diagram.push_str(&format!(
+                "<bpmndi:BPMNShape id=\"s{i}\" bpmnElement=\"x:t{i}\"{colour}><dc:Bounds x=\"{}\" y=\"0\" width=\"100\" height=\"80\"/></bpmndi:BPMNShape>",
+                i * 150
+            ));
+            if i > 0 {
+                tasks.push_str(&format!(
+                    "<sequenceFlow id=\"f{i}\" sourceRef=\"t{}\" targetRef=\"t{i}\"/>",
+                    i - 1
+                ));
+                diagram.push_str(&format!(
+                    "<bpmndi:BPMNEdge id=\"e{i}\" bpmnElement=\"x:f{i}\"><di:waypoint x=\"{}\" y=\"40\"/><di:waypoint x=\"{}\" y=\"40\"/></bpmndi:BPMNEdge>",
+                    i * 150 - 50,
+                    i * 150
+                ));
+            }
+        }
+        let (mut project, document) = project_from(&format!(
+            "<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:x=\"urn:test\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:di=\"http://www.omg.org/spec/DD/20100524/DI\" xmlns:bioc=\"http://bpmn.io/schema/bpmn/biocolor/1.0\" targetNamespace=\"urn:test\" id=\"defs\"><process id=\"proc\">{tasks}</process><bpmndi:BPMNDiagram id=\"dg\"><bpmndi:BPMNPlane id=\"pl\" bpmnElement=\"x:proc\">{diagram}</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></definitions>"
+        ));
+        let definitions: Vec<_> = (0..5)
+            .map(|k| definition(&format!("A{k}"), AttributeType::Number, None, &[], None))
+            .collect();
+        for definition in &definitions {
+            apply_create(&mut project, definition.clone()).unwrap();
+        }
+        for i in 0..TASKS {
+            for definition in &definitions {
+                set(
+                    &mut project,
+                    document,
+                    &format!("t{i}"),
+                    definition,
+                    AttributeValue::Number("1".into()),
+                );
+            }
+        }
+        let bytes = exported(&project, document);
+        let again = prepare_import(&bytes, "again").unwrap();
+        assert!(again.report.editable, "{:?}", again.report.limitations);
+        assert_eq!(again.attributes.values.len(), TASKS * definitions.len());
+    }
+}

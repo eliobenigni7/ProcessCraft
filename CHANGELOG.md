@@ -15,6 +15,17 @@ versions; such changes are listed here.
 - Checkpoint comparisons (`query compare-checkpoint` and MCP) gained `source_bytes_differ`. A
   document kept as preserved source reports only that its bytes differ.
 
+### Changed
+
+- When an exported file would not read back, the BPMN export message now gives the parser's reason.
+
+### Fixed
+
+- BPMN export refused larger models, for example 320 tasks with a diagram or 150 tasks with five
+  attribute values each, and BPMN import opened files of that size as read-only preserved source.
+  The exporter repeated namespace declarations until the file exceeded the reader's own limit; it
+  now writes each one once per scope.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

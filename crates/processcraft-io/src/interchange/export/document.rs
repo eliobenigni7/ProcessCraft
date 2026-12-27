@@ -19,7 +19,8 @@ use crate::interchange::export::elements::{
     write_resource_role, write_xml_id, write_xml_name, xml_reference,
 };
 use crate::interchange::export::owner_metadata::{
-    collect_owner_metadata, insert_owner_metadata, restore_owner_defaults,
+    collect_owner_metadata, drop_redundant_namespaces, insert_owner_metadata,
+    restore_owner_defaults,
 };
 use crate::interchange::export::scope::write_scope;
 use crate::interchange::export::xml::{
@@ -1577,7 +1578,7 @@ fn write_diagrams(
         let di_prefix = metadata_contexts
             .first()
             .and_then(|m| {
-                m.namespaces.iter().find(|n| {
+                let mut shared = m.namespaces.iter().filter(|n| {
                     !n.prefix.is_empty()
                         && n.prefix != "xml"
                         && metadata_contexts.iter().all(|other| {
@@ -1586,7 +1587,12 @@ fn write_diagrams(
                                 .iter()
                                 .any(|candidate| candidate.prefix == n.prefix)
                         })
-                })
+                });
+                // Prefer the prefix that already means BPMNDI over rebinding another one.
+                shared
+                    .clone()
+                    .find(|n| n.uri == BPMNDI)
+                    .or_else(|| shared.next())
             })
             .map(|n| n.prefix.as_str())
             .unwrap_or("bpmndi");
@@ -1607,6 +1613,21 @@ fn write_diagrams(
             write_di_attributes(xml, d.plane_metadata.as_ref());
         } else {
             xml.push_str(&ns_binding);
+            // Declared once here instead of on every shape and edge. Only bindings that every
+            // captured DI context already holds, so no captured context changes on reimport.
+            let shared = match metadata_contexts.split_first() {
+                None => format!(" xmlns:dc=\"{DC}\" xmlns:di=\"{DI}\""),
+                Some((first, rest)) => first
+                    .namespaces
+                    .iter()
+                    .filter(|n| !n.prefix.is_empty() && n.prefix != "xml")
+                    // The diagram prefix is already declared, possibly rebound to BPMNDI.
+                    .filter(|n| n.prefix != di_prefix)
+                    .filter(|n| rest.iter().all(|other| other.namespaces.contains(n)))
+                    .map(|n| format!(" xmlns:{}=\"{}\"", n.prefix, esc(&n.uri)))
+                    .collect(),
+            };
+            xml.push_str(&shared);
         }
         write_xml_id(xml, &d.plane_id);
         write_di_qname(
@@ -1890,6 +1911,7 @@ fn verify_round_trip(
             .push("BPMN metadata owner or namespace context cannot be represented safely".into());
         return Err(ExportFailure { report });
     };
+    let xml = drop_redundant_namespaces(&xml).unwrap_or(xml);
     let reparsed = parse_profile(xml.as_bytes());
     if let Some(parsed) = &reparsed {
         // With attribute values, both sides are compared without `pc:attributes`
@@ -1943,10 +1965,12 @@ fn verify_round_trip(
             }
         }
     }
-    if import_bpmn(xml.as_bytes()).is_err() || reparsed.is_none() {
-        report
-            .blocked
-            .push("Document cannot be represented by the qualified profile".into());
+    let unreadable = import_bpmn(xml.as_bytes()).err();
+    if unreadable.is_some() || reparsed.is_none() {
+        let reason = unreadable.map_or_else(String::new, |error| format!(": {error}"));
+        report.blocked.push(format!(
+            "Document cannot be represented by the qualified profile{reason}"
+        ));
         return Err(ExportFailure { report });
     }
     report

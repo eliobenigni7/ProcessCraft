@@ -270,8 +270,8 @@ use"), as asserted in the core tests.
   extensions, while `SetDictionaryLinks` is not: deliberate, values are
   project-level and leave the document untouched. It is still refused on a
   preserved-source document (tested).
-- Exported XML repeats in-scope namespace declarations on foreign elements (the
-  existing canonical serializer); foreign nodes are equal in the typed model,
+- Exported XML repeated in-scope namespace declarations on foreign elements until
+  2026-12-27 (see [m6-evidence.md](m6-evidence.md)); foreign nodes are equal in the typed model,
   not byte-identical text.
 - A definition description, `required`, `applies_to` and unused enum options do
   not travel; enum options are rebuilt from the values.

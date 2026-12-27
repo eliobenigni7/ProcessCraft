@@ -37,4 +37,29 @@ Checked on Windows 11 with a debug build. All workspace gates passed (1,323 test
   device, which is not a project; `--diff-filter=M` skips them.
 - Timing, one run each with a debug build: two projects of 2,000 tasks, 1,999 flows and 10,000
   attribute values, 500 tasks renamed, 3.3 s; two BPMN files of 2,000 tasks, 1.7 s.
+- Comparing a project with BPMN needs an export that succeeds; see the next section.
 - Open in M6.3: the visual comparison in the desktop app and choosing two checkpoints.
+
+## BPMN export of larger models (2026-12-27)
+
+Found while timing the diff. The exporter repeated namespace declarations on every attribute value,
+shape, bounds and waypoint, while the parser that checks its output accepts 1,024 per document. 320
+tasks with a diagram, or 150 tasks with five values each, were refused. Import runs the same check,
+so files of that size opened as preserved source, not editable.
+
+`drop_redundant_namespaces` now removes each declaration that repeats the binding in scope, and the
+plane declares the prefixes that all its shapes and edges share. The bindings visible on captured
+extension content are unchanged. The refusal message now includes the parser's reason. All workspace
+gates passed (1,325 tests, 3 ignored).
+
+- `attributes_interchange.rs`: 400 tasks with 399 flows, five values per task and a diagram import as
+  editable, export and read back with every value, without colours and with half the shapes coloured.
+- Export succeeds for 1,000 tasks with a diagram (5 declarations, none per shape) and for 1,000 tasks
+  with five values each.
+- Import outcome of the 0.1.0 release against this build, on every `.bpmn` file under
+  `tests/fixtures` and on generated diagrams: the same for every fixture; six generated files of 200
+  to 600 tasks changed from preserved source to editable.
+
+Limits that remain: `xsi` and `bpmn` are declared on each condition, so 500 conditional flows export
+and 520 do not; `pc` is declared once per element with values, so about 1,000 such elements fit. The
+parser's limit of 10,000 elements per document also applies.
