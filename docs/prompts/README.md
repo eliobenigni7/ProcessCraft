@@ -17,30 +17,34 @@ its text into the agent's instructions. Nothing is installed with the applicatio
 ## Start the server
 
 ```text
-processcraft-cli mcp --new "Invoice approval" --write-root C:\work\out
-processcraft-cli mcp --in C:\work\in\procurement.processcraft --read-root C:\work\in --write-root C:\work\out
+processcraft-cli mcp --new "Invoice approval" --automation-read-root C:\work\in --automation-write-root C:\work\out
+processcraft-cli mcp --in C:\work\in\procurement.processcraft --automation-read-root C:\work\in --automation-write-root C:\work\out
 processcraft-cli mcp --attach <pipe> --token <token> --session <session id>
 ```
 
 The first two start a standalone session on stdio (new project, or an existing file). The third, on
 Windows, attaches to the visible session of the desktop app, using the pipe, token and session ID
 the app shows when the user authorizes it; the agent then edits the same project as the person
-looking at the screen. No listener starts by default.
+looking at the screen. It starts only after the person has authorized a folder in the app. No
+listener starts by default.
 
 A complete start on an existing file that will be edited and saved:
 
 ```text
-processcraft-cli mcp --in C:\work\in\procurement.processcraft --read-root C:\work\in --write-root C:\work\out
+processcraft-cli mcp --in C:\work\in\procurement.processcraft --automation-read-root C:\work\in --automation-write-root C:\work\out
 ```
 
-Roots are absolute paths of existing folders; each flag may be repeated. What each needs:
+A standalone server needs at least one read root and one write root and refuses to start without
+them. Roots are absolute paths of existing folders; each flag may be repeated, and both may name the
+same folder. The names used before 0.3.1, `--read-root` and `--write-root`, still work. What to put
+where:
 
-| Task | Needs |
+| Task | Roots |
 |---|---|
-| read only (`explain-process`), file given with `--in` | the file's folder as `--read-root` (or `--write-root`) |
-| edit and save a new project (`--new`) | `--write-root` only |
-| edit an `--in` file and save a result | the `--in` file inside a `--read-root` or `--write-root`, and a `--write-root` for `save` and `export` |
-| edit the `--in` file in place | the file's own folder as `--write-root`; save to the same path with `overwrite: true`, only if the person asked |
+| read only (`explain-process`), file given with `--in` | the file's folder as read root; a separate, empty folder as write root |
+| edit and save a new project (`--new`) | the folder to save in as write root; the same one, or the source material's, as read root |
+| edit an `--in` file and save a result | the file's folder as read root; the folder for `save` and `export` as write root |
+| edit the `--in` file in place | the file's own folder as write root and read root; save to the same path with `overwrite: true`, only if the person asked |
 
 ## Talking to the server
 
@@ -198,14 +202,13 @@ used (the person edited in the desktop app, or another write landed). Nothing wa
 
 ## File roots
 
-`save` and `export` write only below a `--write-root` (standalone) or a folder the person
+`save` and `export` write only below a `--automation-write-root` (standalone) or a folder the person
 authorized in the desktop app (attached). The `path` must be absolute (a relative path is not
 resolved against a root and is answered with `pathNotAuthorized`), inside a root and not the root
 itself, without `..`, UNC or device prefixes, or links; on Windows `C:/work/out/a.processcraft`
 and `C:\work\out\a.processcraft` both work. A path outside every root is answered with
-`pathNotAuthorized`, which also hides whether the file exists. `--read-root` governs reading other
-files and is not needed for `--new`. Use `overwrite: false` unless the person asked to replace a
-file.
+`pathNotAuthorized`, which also hides whether the file exists. The read root governs which file
+`--in` may open. Use `overwrite: false` unless the person asked to replace a file.
 
 A writable file leaves a sidecar `<file>.lock` (an empty file) next to it, for example
 `onboarding.processcraft.lock`. It is the lock that keeps two ProcessCraft sessions from writing

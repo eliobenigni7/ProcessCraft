@@ -408,7 +408,9 @@ fn mcp_stdio_uses_real_handshake_and_shared_schema() {
     let target = t.path("result.processcraft");
     let mut child = command(&t.0)
         .args(["mcp", "--new", "MCP project"])
-        .arg("--write-root")
+        .arg("--automation-read-root")
+        .arg(&t.0)
+        .arg("--automation-write-root")
         .arg(&t.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -617,9 +619,9 @@ fn cli_import_and_export_bpmn_svg_png() {
         .arg("mcp")
         .arg("--in")
         .arg(&project)
-        .arg("--read-root")
+        .arg("--automation-read-root")
         .arg(&t.0)
-        .arg("--write-root")
+        .arg("--automation-write-root")
         .arg(&t.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -671,6 +673,10 @@ fn mcp_discards_oversized_input_before_parsing() {
     use std::process::Stdio;
     let mut child = command(&t.0)
         .args(["mcp", "--new", "bounded"])
+        .arg("--automation-read-root")
+        .arg(&t.0)
+        .arg("--automation-write-root")
+        .arg(&t.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -724,10 +730,12 @@ fn mcp_attach_forwards_to_owner_session() {
     let owner_thread = std::thread::spawn(move || {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
         let mut count = 0;
-        while count < 2 && std::time::Instant::now() < deadline {
+        while count < 3 && std::time::Instant::now() < deadline {
             if let Some(pending) = owner.try_recv() {
                 let req = &pending.request;
-                let result = if req.method == "inspect" {
+                let result = if req.method == "roots" {
+                    serde_json::json!({"readRoots":1,"writeRoots":1})
+                } else if req.method == "inspect" {
                     serde_json::json!({"sessionId":session.id(),"generation":session.snapshot().generation,"name":session.snapshot().project.name})
                 } else {
                     let request: Request =
@@ -777,7 +785,7 @@ fn mcp_attach_forwards_to_owner_session() {
     );
     drop(stdin);
     assert!(child.wait().unwrap().success());
-    assert_eq!(owner_thread.join().unwrap(), (2, "Remote rename".into()));
+    assert_eq!(owner_thread.join().unwrap(), (3, "Remote rename".into()));
 }
 
 #[test]
@@ -787,6 +795,10 @@ fn mcp_discards_duplicate_keys_before_sdk_parsing() {
     use std::process::Stdio;
     let mut child = command(&t.0)
         .args(["mcp", "--new", "strict"])
+        .arg("--automation-read-root")
+        .arg(&t.0)
+        .arg("--automation-write-root")
+        .arg(&t.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -1230,7 +1242,9 @@ fn mcp_attributes_query_matches_cli_values() {
     let saved = t.path("attributes.processcraft");
     let mut child = command(&t.0)
         .args(["mcp", "--new", "MCP attributes"])
-        .arg("--write-root")
+        .arg("--automation-read-root")
+        .arg(&t.0)
+        .arg("--automation-write-root")
         .arg(&t.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1331,7 +1345,9 @@ fn mcp_documents_and_conventions_queries_expose_ids_and_profile() {
     let saved = t.path("documents.processcraft");
     let mut child = command(&t.0)
         .args(["mcp", "--new", "MCP documents"])
-        .arg("--write-root")
+        .arg("--automation-read-root")
+        .arg(&t.0)
+        .arg("--automation-write-root")
         .arg(&t.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1659,7 +1675,9 @@ fn mcp_diagnostics(t: &Temp, name: &str) -> (serde_json::Value, serde_json::Valu
     use std::process::Stdio;
     let mut child = command(&t.0)
         .args(["mcp", "--new", "MCP conventions"])
-        .arg("--write-root")
+        .arg("--automation-read-root")
+        .arg(&t.0)
+        .arg("--automation-write-root")
         .arg(&t.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -2255,6 +2273,10 @@ fn maps_and_drill_targets_are_the_same_from_the_cli_and_mcp_and_a_map_exports_as
 
     let mut child = command(&t.0)
         .args(["mcp", "--new", "Landscape"])
+        .arg("--automation-read-root")
+        .arg(&t.0)
+        .arg("--automation-write-root")
+        .arg(&t.0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -2324,4 +2346,112 @@ fn maps_and_drill_targets_are_the_same_from_the_cli_and_mcp_and_a_map_exports_as
     export[7] = model.as_os_str();
     assert!(!cli(&export, &t.0).status.success());
     assert!(!model.exists());
+}
+
+const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#;
+
+/// Exit status, stdout and stderr of an MCP server that is sent `initialize` and then closed.
+fn mcp_start(t: &Temp, args: &[&std::ffi::OsStr]) -> (bool, String, String) {
+    use std::io::Write;
+    let mut child = command(&t.0)
+        .arg("mcp")
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    // A server that refuses to start may close its input first.
+    let _ = writeln!(child.stdin.take().unwrap(), "{INITIALIZE}");
+    let output = child.wait_with_output().unwrap();
+    (
+        output.status.success(),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn mcp_starts_only_with_an_existing_read_root_and_write_root() {
+    let t = Temp::new();
+    let (dir, missing) = (t.0.as_os_str(), t.path("missing"));
+    let missing = missing.as_os_str();
+    let read: &std::ffi::OsStr = "--automation-read-root".as_ref();
+    let write: &std::ffi::OsStr = "--automation-write-root".as_ref();
+    let refused: [&[&std::ffi::OsStr]; 5] = [
+        &[],
+        &[read, dir],
+        &[write, dir],
+        &[read, missing, write, dir],
+        &[read, dir, write, missing],
+    ];
+    let new: [&std::ffi::OsStr; 2] = ["--new".as_ref(), "Roots".as_ref()];
+    for roots in refused {
+        let (ok, stdout, stderr) = mcp_start(&t, &[&new, roots].concat());
+        assert!(!ok && stdout.is_empty(), "{roots:?}: {stdout}");
+        assert!(!stderr.is_empty(), "{roots:?}");
+    }
+    // The names used before 0.3.1 still work.
+    for (read, write) in [
+        (read, write),
+        ("--read-root".as_ref(), "--write-root".as_ref()),
+    ] {
+        let (ok, stdout, stderr) = mcp_start(&t, &[&new[..], &[read, dir, write, dir]].concat());
+        assert!(ok, "{stderr}");
+        let reply: serde_json::Value = serde_json::from_str(stdout.trim()).unwrap();
+        assert_eq!(reply["id"], 1);
+        assert!(reply["result"].is_object());
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn mcp_attach_starts_only_when_the_app_confines_reads_and_writes() {
+    let t = Temp::new();
+    // No folder, only one of the two, and an app that does not know the question.
+    for (reply, starts) in [
+        (serde_json::json!({"readRoots":0,"writeRoots":0}), false),
+        (serde_json::json!({"readRoots":0,"writeRoots":1}), false),
+        (
+            serde_json::json!({"ok":false,"status":"invalidRequest"}),
+            false,
+        ),
+        (serde_json::json!({"id":1,"ok":true,"result":{}}), false),
+        (serde_json::json!({"readRoots":1,"writeRoots":1}), true),
+    ] {
+        let (sender, owner) = processcraft_io::local_ipc::owner_queue("session".into(), 4);
+        let pipe = processcraft_io::windows_pipe::Server::start(sender).unwrap();
+        let answer = reply.clone();
+        let app = std::thread::spawn(move || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+            while std::time::Instant::now() < deadline {
+                if let Some(pending) = owner.try_recv() {
+                    assert_eq!(pending.request.method, "roots");
+                    return pending.reply(answer);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            false
+        });
+        let (ok, stdout, stderr) = mcp_start(
+            &t,
+            &[
+                "--attach".as_ref(),
+                pipe.endpoint().as_ref(),
+                "--token".as_ref(),
+                pipe.token().as_ref(),
+                "--session".as_ref(),
+                "session".as_ref(),
+            ],
+        );
+        assert!(app.join().unwrap(), "{reply}: never asked; {stderr}");
+        assert_eq!(ok, starts, "{reply}: {stderr}");
+        assert_eq!(stdout.is_empty(), !starts, "{reply}: {stdout}");
+        assert!(!stderr.contains(pipe.token()));
+    }
+    // Nobody listens at the endpoint.
+    let gone = format!(r"\\.\pipe\processcraft-{}", uuid::Uuid::new_v4());
+    let args = ["--attach", &gone, "--token", "t", "--session", "s"];
+    let (ok, stdout, _) = mcp_start(&t, &args.map(std::ffi::OsStr::new));
+    assert!(!ok && stdout.is_empty());
 }

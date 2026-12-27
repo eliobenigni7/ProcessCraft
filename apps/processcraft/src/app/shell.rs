@@ -2015,7 +2015,12 @@ impl ProcessCraft {
                 ui.monospace(self.ctl.session.id());
                 ui.label("Token:");
                 ui.monospace(attachment.token());
-                if ui.button("Authorize automation write folder…").clicked()
+                ui.label(if attachment.has_roots() {
+                    "Agents read and write files only in the folders you authorized."
+                } else {
+                    "Authorize a folder first: an agent cannot connect without one."
+                });
+                if ui.button("Authorize automation folder…").clicked()
                     && let Some(path) = rfd::FileDialog::new().pick_folder()
                     && let Err(error) = attachment.authorize_root(path)
                 {

@@ -109,13 +109,13 @@ processcraft-cli info diagram.bpmn</code></pre>
 
 <section id="mcp" aria-labelledby="mcp-title">
   <h2 id="mcp-title">MCP for AI agents</h2>
-  <p class="narrow">The MCP server speaks JSON-RPC 2.0 over stdio, one message per line. It offers seven tools: <code>inspect</code>, <code>validate</code>, <code>query</code>, <code>apply</code>, <code>save</code>, <code>export</code> and <code>reconcile</code>. File access is limited to the folders you name. Nothing listens by default.</p>
+  <p class="narrow">The MCP server speaks JSON-RPC 2.0 over stdio, one message per line. It offers seven tools: <code>inspect</code>, <code>validate</code>, <code>query</code>, <code>apply</code>, <code>save</code>, <code>export</code> and <code>reconcile</code>. File access is limited to the folders you name, and the server does not start without them. Nothing listens by default.</p>
   <h3>Standalone</h3>
 <pre tabindex="0"><code><span class="c"># a new project; the agent may write only below C:\models\out</span>
-processcraft-cli mcp --new "Invoice approval" --write-root C:\models\out
+processcraft-cli mcp --new "Invoice approval" --automation-read-root C:\models --automation-write-root C:\models\out
 
 <span class="c"># an existing file, read from one folder and saved to another</span>
-processcraft-cli mcp --in C:\models\procurement.processcraft --read-root C:\models --write-root C:\models\out</code></pre>
+processcraft-cli mcp --in C:\models\procurement.processcraft --automation-read-root C:\models --automation-write-root C:\models\out</code></pre>
   <p class="narrow">An MCP client sends these three lines to start; the server answers the first with its name and version and the third with the tool list (checked against 0.2.0):</p>
 <pre tabindex="0"><code>{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
@@ -123,7 +123,7 @@ processcraft-cli mcp --in C:\models\procurement.processcraft --read-root C:\mode
   <p class="narrow">Most MCP clients take a command and arguments in their configuration; point them at <code>processcraft-cli</code> with the arguments above.</p>
   <h3>Attached to the desktop app</h3>
 <pre tabindex="0"><code>processcraft-cli mcp --attach &lt;pipe&gt; --token &lt;token&gt; --session &lt;session id&gt;</code></pre>
-  <p class="narrow">On Windows, the agent can edit the project that is open on your screen. You switch this on in the desktop app, which shows the pipe, token and session ID and asks you to authorize folders. This path was not run for this page, and the desktop side of it is one of the manual checks still open on the <a href="status.html">status page</a>.</p>
+  <p class="narrow">On Windows, the agent can edit the project that is open on your screen. You switch this on in the desktop app, which shows the pipe, token and session ID and asks you to authorize a folder; the agent cannot connect before that. This path was not run for this page, and the desktop side of it is one of the manual checks still open on the <a href="status.html">status page</a>.</p>
 
   <h3>The prompt pack</h3>
   <p class="narrow">The repository holds <a href="https://github.com/eliobenigni7/ProcessCraft/blob/main/docs/prompts/README.md">four instruction documents</a> for an agent that drives this server: turn a written description into a model, review a model against the conventions, explain a process in plain language, and fill attributes from source material. They are plain text and also agent skills. The recorded runs behind them are replayed in the project's CI to check that the calls still work. How well any particular model follows the instructions has not been measured, and no claim is made about it.</p>

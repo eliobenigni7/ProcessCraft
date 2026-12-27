@@ -480,8 +480,11 @@ pub(crate) mod platform {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
             Err(e) => return Err(e),
         };
+        // SAFETY: BY_HANDLE_FILE_INFORMATION holds only integers, for which all zeroes is valid.
         let mut one: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: as above.
         let mut two: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: both files own live handles, and `one` and `two` outlive the calls that fill them.
         if unsafe { GetFileInformationByHandle(first.as_raw_handle(), &mut one) } == 0
             || unsafe { GetFileInformationByHandle(second.as_raw_handle(), &mut two) } == 0
         {

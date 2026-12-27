@@ -49,7 +49,9 @@ impl Mcp {
         let dir = Temp::new();
         let mut child = command(&dir.0)
             .args(["mcp", "--new", "Prompt pack"])
-            .arg("--write-root")
+            .arg("--automation-read-root")
+            .arg(&dir.0)
+            .arg("--automation-write-root")
             .arg(&dir.0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

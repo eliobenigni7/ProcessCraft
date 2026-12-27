@@ -88,7 +88,7 @@ Adding a mutation means touching, in `crates/processcraft-core/src/commands/`: t
 ### Safety and platform constraints
 
 - `unsafe_code = "forbid"` workspace-wide. `processcraft-io` relaxes this to `deny`, and only `save` (Windows), `recovery::private`, and `windows_pipe` may override it for reviewed OS adapters.
-- Writable storage is qualified only for fixed local Windows NTFS. File access goes through explicit `FileGrant`s; MCP file effects require read/write roots (standalone) or GUI-authorized folders (attached). No listener starts by default.
+- Writable storage is qualified only for fixed local Windows NTFS. File access goes through explicit `FileGrant`s; `processcraft-cli mcp` refuses to start without `--automation-read-root` and `--automation-write-root` (standalone) or a GUI-authorized folder (attached, checked before `initialize`). No listener starts by default.
 - Parsers and archive readers enforce explicit size/count limits (e.g. `MAX_ELEMENTS` in `bpmn.rs`); keep new input paths bounded.
 
 ## Fixtures

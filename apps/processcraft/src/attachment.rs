@@ -247,6 +247,11 @@ impl Attachment {
     pub fn token(&self) -> &str {
         self.server.token()
     }
+    /// Whether an agent can connect: without a folder the CLI refuses to start.
+    pub fn has_roots(&self) -> bool {
+        !self.roots.is_empty()
+    }
+    /// Let this channel read and write files in `path`; it reaches no file outside such folders.
     pub fn authorize_root(&mut self, path: PathBuf) -> io::Result<()> {
         self.roots.push(RootGrant::new(path, Access::Write)?);
         Ok(())
@@ -601,6 +606,10 @@ impl Attachment {
             return json!({"ok":false,"status":"sessionMismatch"});
         }
         match req.method.as_str() {
+            // Asked by `mcp --attach` before it serves. Every authorized folder is for both.
+            "roots" if req.params == json!({}) => {
+                json!({"readRoots": self.roots.len(), "writeRoots": self.roots.len()})
+            }
             "inspect" if req.params == json!({}) => {
                 let s = controller.session.snapshot();
                 json!({
@@ -1334,7 +1343,19 @@ mod effect_tests {
             attachment.begin_save(&mut ctl, &request).unwrap_err()["status"],
             "pathNotAuthorized"
         );
+        // What `mcp --attach` asks before it serves.
+        let mut roots = request.clone();
+        roots.method = "roots".into();
+        roots.params = json!({});
+        assert_eq!(
+            attachment.dispatch(&mut ctl, &roots),
+            json!({"readRoots": 0, "writeRoots": 0})
+        );
         attachment.authorize_root(dir.clone()).unwrap();
+        assert_eq!(
+            attachment.dispatch(&mut ctl, &roots),
+            json!({"readRoots": 1, "writeRoots": 1})
+        );
         let mut next = request.clone();
         next.request_id = "save-2".into();
         next.params["requestId"] = json!("save-2");

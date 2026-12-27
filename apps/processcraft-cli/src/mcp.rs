@@ -1244,6 +1244,40 @@ fn save_outcome(outcome: ProjectSaveOutcome) -> Value {
     }
 }
 
+/// Ask the app, before serving anything, whether it confines this channel's file access to
+/// authorized folders. An app that does not answer, or does not know the question, is refused.
+#[cfg(windows)]
+fn require_app_roots(attachment: &Attachment) -> Result<(), String> {
+    let request = processcraft_io::local_ipc::AttachmentRequest {
+        session_id: attachment.session.clone(),
+        request_id: uuid::Uuid::new_v4().to_string(),
+        expected_generation: 0,
+        method: "roots".into(),
+        params: json!({}),
+    };
+    let reply =
+        processcraft_io::windows_pipe::call(&attachment.endpoint, &attachment.token, &request)
+            .map_err(|e| {
+                format!(
+                    "the desktop app did not answer ({e}); check that attachment is enabled and \
+                     that no edit is waiting to be applied"
+                )
+            })?;
+    if reply["status"] == "sessionMismatch" {
+        return Err("the desktop app has another session open; copy its session ID again".into());
+    }
+    let enforced = |key: &str| reply[key].as_u64().is_some_and(|count| count > 0);
+    if enforced("readRoots") && enforced("writeRoots") {
+        Ok(())
+    } else {
+        Err(
+            "the desktop app has no authorized automation folder; choose \
+             \"Authorize automation folder…\" in the app, then start again"
+                .into(),
+        )
+    }
+}
+
 pub fn run(
     name: Option<String>,
     input: Option<PathBuf>,
@@ -1267,13 +1301,16 @@ pub fn run(
         ));
     }
     if let Some((endpoint, token, session)) = attach {
+        let attachment = Attachment {
+            endpoint,
+            token,
+            session,
+        };
+        #[cfg(windows)]
+        require_app_roots(&attachment).map_err(failure)?;
         return serve(Server {
             state: None,
-            attach: Some(Arc::new(Attachment {
-                endpoint,
-                token,
-                session,
-            })),
+            attach: Some(Arc::new(attachment)),
         });
     }
     let read = read

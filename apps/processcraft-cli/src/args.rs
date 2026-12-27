@@ -170,11 +170,19 @@ pub enum Command {
         /// GUI session ID to attach to.
         #[arg(long, requires = "attach")]
         session: Option<String>,
-        /// Folder MCP file tools may read from (repeatable).
-        #[arg(long = "read-root")]
+        /// Folder MCP file tools may read from (repeatable). Required without --attach.
+        #[arg(
+            long = "automation-read-root",
+            visible_alias = "read-root",
+            required_unless_present = "attach"
+        )]
         read_roots: Vec<PathBuf>,
-        /// Folder MCP file tools may write to (repeatable).
-        #[arg(long = "write-root")]
+        /// Folder MCP file tools may write to (repeatable). Required without --attach.
+        #[arg(
+            long = "automation-write-root",
+            visible_alias = "write-root",
+            required_unless_present = "attach"
+        )]
         write_roots: Vec<PathBuf>,
     },
     /// Read project projections as JSON without modifying the file.

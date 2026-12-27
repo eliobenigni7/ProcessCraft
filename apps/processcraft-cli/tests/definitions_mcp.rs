@@ -22,6 +22,10 @@ fn choreography_graph_commands_use_stdio_generation_pages_and_history() {
     let mut server = Server(
         command(&profile.0)
             .args(["mcp", "--new", "Choreography graph"])
+            .arg("--automation-read-root")
+            .arg(&profile.0)
+            .arg("--automation-write-root")
+            .arg(&profile.0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -172,6 +176,10 @@ fn activity_commands_use_real_stdio_pages_and_exact_history() {
     let mut server = Server(
         command(&profile.0)
             .args(["mcp", "--new", "Activities"])
+            .arg("--automation-read-root")
+            .arg(&profile.0)
+            .arg("--automation-write-root")
+            .arg(&profile.0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -502,6 +510,10 @@ fn definitions_metadata_uses_discovered_mcp_command_and_exact_history() {
     let mut server = Server(
         command(&profile.0)
             .args(["mcp", "--new", "Definitions"])
+            .arg("--automation-read-root")
+            .arg(&profile.0)
+            .arg("--automation-write-root")
+            .arg(&profile.0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

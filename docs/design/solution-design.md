@@ -721,7 +721,7 @@ processcraft-cli validate purchase-requisition.bpmn --json
 processcraft-cli run edits.json --in Acme.processcraft --out Acme-edited.processcraft
 processcraft-cli export Acme.processcraft --document <id> --format svg --out model.svg
 processcraft-cli commands --json
-processcraft-cli mcp --read-root <folder> --write-root <folder>
+processcraft-cli mcp --automation-read-root <folder> --automation-write-root <folder>
 ```
 
 `run` executes pure mutation batches in memory and performs a final requested save. It does not publish files, start a network server, install software, or execute shell strings.

@@ -15,7 +15,8 @@ from one folder and write to another:
   "mcpServers": {
     "processcraft": {
       "command": "C:\\Users\\you\\AppData\\Local\\Programs\\ProcessCraft\\processcraft-cli.exe",
-      "args": ["mcp", "--new", "Invoice approval", "--write-root", "C:\\work\\out"]
+      "args": ["mcp", "--new", "Invoice approval",
+               "--automation-read-root", "C:\\work\\in", "--automation-write-root", "C:\\work\\out"]
     }
   }
 }

@@ -27,6 +27,11 @@ versions; such changes are listed here.
 
 ### Changed
 
+- **MCP servers refuse to start without file roots.** A standalone `processcraft-cli mcp` needs both
+  `--automation-read-root` and `--automation-write-root`; the old names `--read-root` and
+  `--write-root` still work, but a configuration with only one of them must add the other.
+  `mcp --attach` starts only after a folder has been authorized in the desktop app, where one
+  authorization now covers reading and writing.
 - When an exported file would not read back, the BPMN export message now gives the parser's reason.
 
 ### Fixed

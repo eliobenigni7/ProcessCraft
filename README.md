@@ -194,14 +194,15 @@ The modeling operations — `append`, `connect`, `createAt`, `replaceElement`, `
 
 ```sh
 # MCP, standalone: the agent works on a file, inside folders you allow
-processcraft-cli mcp --in project.processcraft --read-root C:\models --write-root C:\models\out
+processcraft-cli mcp --in project.processcraft --automation-read-root C:\models --automation-write-root C:\models\out
 
 # MCP, attached: the agent edits the project open in the desktop app (Enable attachment)
 processcraft-cli mcp --attach <endpoint> --session <session> --token <token>
 ```
 
 Nothing listens by default; attachment is switched on from the desktop app, which shows the
-endpoint, session and token, and file access is limited to folders you authorize.
+endpoint, session and token. File access is limited to folders you authorize, and neither form starts
+without one.
 
 Four ready-made agent instructions (text to model, review conventions, explain a process, fill
 attributes) live in [docs/prompts](docs/prompts/README.md). Their examples are checked against the

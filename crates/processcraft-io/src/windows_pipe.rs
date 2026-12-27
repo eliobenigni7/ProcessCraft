@@ -447,6 +447,7 @@ mod tests {
     fn oversized_frame_rejected_before_allocation() {
         let (sender, owner) = owner_queue("session".into(), 1);
         let server = Server::start(sender).unwrap();
+        // SAFETY: the endpoint string lives for the whole call; the other pointers may be null.
         let handle = unsafe {
             CreateFileW(
                 wide(server.endpoint()).as_ptr(),
@@ -459,9 +460,11 @@ mod tests {
             )
         };
         assert_ne!(handle, INVALID_HANDLE_VALUE);
+        // SAFETY: the handle is valid, as asserted, and nothing else owns it.
         let file = unsafe { std::fs::File::from_raw_handle(handle) };
         let mode = PIPE_NOWAIT;
         assert_ne!(
+            // SAFETY: a live pipe handle; `mode` outlives the call and the rest may be null.
             unsafe {
                 SetNamedPipeHandleState(
                     file.as_raw_handle(),
@@ -493,6 +496,7 @@ mod security_tests {
     fn stalled_client_does_not_block_shutdown() {
         let (sender, _owner) = owner_queue("session".into(), 1);
         let server = Server::start(sender).unwrap();
+        // SAFETY: the endpoint string lives for the whole call; the other pointers may be null.
         let handle = unsafe {
             CreateFileW(
                 wide(server.endpoint()).as_ptr(),
@@ -505,10 +509,12 @@ mod security_tests {
             )
         };
         assert_ne!(handle, INVALID_HANDLE_VALUE);
+        // SAFETY: the handle is valid, as asserted, and nothing else owns it.
         let client = unsafe { std::fs::File::from_raw_handle(handle) };
         // Send a partial frame and retain the handle, exercising cancellation of a stalled peer.
         let mode = PIPE_NOWAIT;
         assert_ne!(
+            // SAFETY: a live pipe handle; `mode` outlives the call and the rest may be null.
             unsafe {
                 SetNamedPipeHandleState(
                     client.as_raw_handle(),
@@ -564,6 +570,8 @@ mod acl_tests {
     fn pipe_has_protected_single_user_dacl() {
         let pipe =
             create_pipe(&format!(r"\\.\pipe\processcraft-{}", uuid::Uuid::new_v4())).unwrap();
+        // SAFETY: test-only queries on live handles; every buffer is sized by the call before it and
+        // outlives the pointers read from it.
         unsafe {
             let mut token = std::ptr::null_mut();
             assert_ne!(

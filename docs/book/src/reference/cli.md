@@ -192,14 +192,22 @@ Serve the Model Context Protocol over stdio, standalone or attached to the GUI
 Usage: processcraft-cli mcp [OPTIONS]
 
 Options:
-      --new <NEW>                 Start from a new, unsaved project with this name
-      --in <INPUT>                Open this .processcraft project
-      --attach <ATTACH>           Attach to the GUI session published on this named pipe
-      --token <TOKEN>             Attachment token shown by the GUI
-      --session <SESSION>         GUI session ID to attach to
-      --read-root <READ_ROOTS>    Folder MCP file tools may read from (repeatable)
-      --write-root <WRITE_ROOTS>  Folder MCP file tools may write to (repeatable)
-  -h, --help                      Print help
+      --new <NEW>
+          Start from a new, unsaved project with this name
+      --in <INPUT>
+          Open this .processcraft project
+      --attach <ATTACH>
+          Attach to the GUI session published on this named pipe
+      --token <TOKEN>
+          Attachment token shown by the GUI
+      --session <SESSION>
+          GUI session ID to attach to
+      --automation-read-root <READ_ROOTS>
+          Folder MCP file tools may read from (repeatable). Required without --attach [alias: --read-root]
+      --automation-write-root <WRITE_ROOTS>
+          Folder MCP file tools may write to (repeatable). Required without --attach [alias: --write-root]
+  -h, --help
+          Print help
 ```
 
 ## query

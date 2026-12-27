@@ -14,8 +14,8 @@ validates each one against the live schemas.
 - The process description (prose). If it leaves a branch condition, an actor or an end state open,
   ask. If nobody can answer (an autonomous run), build only what the text decides and list each
   open point in the reply, see the README; do not invent it.
-- A running `processcraft-cli mcp` session, usually `--new "<name>"` with a `--write-root` when the
-  result must be saved. A project that already contains documents is not the target of this prompt:
+- A running `processcraft-cli mcp` session, usually `--new "<name>"` with the folder to save in as
+  `--automation-write-root` (it needs an `--automation-read-root` too). A project that already contains documents is not the target of this prompt:
   use [review-conventions](../review-conventions/SKILL.md) or add the new document beside them only
   if the user said so.
 

@@ -98,3 +98,21 @@ gates passed (1,325 tests, 3 ignored).
 Limits that remain: `xsi` and `bpmn` are declared on each condition, so 500 conditional flows export
 and 520 do not; `pc` is declared once per element with values, so about 1,000 such elements fit. The
 parser's limit of 10,000 elements per document also applies.
+
+## MCP file roots (2026-12-27)
+
+`processcraft-cli mcp` follows rule 18 of the Craft suite's agent standard and RFC-0090
+([storytold/craft-contrib](https://github.com/storytold/craft-contrib)). ProcessCraft is not part of
+the suite; this records alignment with the rule, not admission.
+
+- Standalone: no root, one root or a missing folder ends the process before it answers `initialize`;
+  two existing roots start it, also under the older flag names (`cli.rs`,
+  `mcp_starts_only_with_an_existing_read_root_and_write_root`). These are the six startup cases of
+  the RFC, run by our own test and not by the suite's shared CI action.
+- Attached: the CLI asks the app for its authorized folders before it serves. No folder, one kind
+  only, an app that does not know the question and a closed endpoint are all refused (`cli.rs`,
+  `mcp_attach_starts_only_when_the_app_confines_reads_and_writes`; the app's own answer in
+  `attachment.rs`). The test uses a stand-in for the app; the visible app is part of the open manual
+  check of M5.
+- The app's channel has no tool that opens a file for reading; an authorized folder covers reading
+  and writing.
