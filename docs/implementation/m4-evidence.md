@@ -55,6 +55,12 @@ Sixth run, 2026-12-12, tag `v0.3.0` (run 49017182243): gates and the Windows job
 `processcraft-0.3.0-windows-x64.msi` (57.0 MB) and `processcraft-0.3.0-windows-x64-portable.zip`
 (67.1 MB), published unsigned. The Linux archive (68.9 MB) was attached by run 49019439285.
 
+Seventh run, 2026-12-27, tag `v0.3.1` (run 52090266786): the first attempt
+stopped at a unit test that found the shared recovery store of the tests busy (since isolated per
+test); the second attempt, on the same commit, passed the gates and the Windows job;
+`processcraft-0.3.1-windows-x64.msi` (57.5 MB) and `processcraft-0.3.1-windows-x64-portable.zip`
+(67.7 MB), published unsigned. The Linux archive (69.5 MB) was attached by run 52094414017.
+
 ## Install policy checker
 
 `packaging/windows/check-install-policy.ps1` runs the policy cases with real `msiexec` calls on

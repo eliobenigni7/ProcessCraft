@@ -6,13 +6,13 @@ For Linux x86_64, follow the [Linux installation guide](linux.md).
 
 ### Windows x64
 
-ProcessCraft 0.3.0 runs on Windows 10 and 11, 64-bit. The
-[release page](https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.3.0) includes these Windows packages:
+ProcessCraft 0.3.1 runs on Windows 10 and 11, 64-bit. The
+[release page](https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.3.1) includes these Windows packages:
 
 | File | What it is |
 |---|---|
-| `processcraft-0.3.0-windows-x64.msi` | Installer. Installs for your account, without an administrator prompt, adds a Start menu entry and opens `.processcraft` files. |
-| `processcraft-0.3.0-windows-x64-portable.zip` | The same programs in a folder. Unzip and run `processcraft.exe`. Nothing is registered. |
+| `processcraft-0.3.1-windows-x64.msi` | Installer. Installs for your account, without an administrator prompt, adds a Start menu entry and opens `.processcraft` files. |
+| `processcraft-0.3.1-windows-x64-portable.zip` | The same programs in a folder. Unzip and run `processcraft.exe`. Nothing is registered. |
 
 These builds are unsigned. Windows SmartScreen may show a warning. Verify the SHA-256
 digest against the release assets before running the installer or extracting the ZIP.

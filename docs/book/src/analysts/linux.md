@@ -18,9 +18,9 @@ The app loads the X11 keyboard library at runtime, so it may be absent from `ldd
 Download the archive and its matching checksum to the same folder. From that folder run
 
 ```sh
-sha256sum -c processcraft-0.3.0-linux-x86_64.tar.gz.sha256
-tar -xzf processcraft-0.3.0-linux-x86_64.tar.gz
-cd processcraft-0.3.0-linux-x86_64
+sha256sum -c processcraft-0.3.1-linux-x86_64.tar.gz.sha256
+tar -xzf processcraft-0.3.1-linux-x86_64.tar.gz
+cd processcraft-0.3.1-linux-x86_64
 ./processcraft
 ```
 

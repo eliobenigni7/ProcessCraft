@@ -41,7 +41,7 @@
   <a href="#license-and-credits">License and credits</a>
 </p>
 
-## [Download ProcessCraft 0.3.0](https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.3.0)
+## [Download ProcessCraft 0.3.1](https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.3.1)
 
 **Windows x64** · Choose the MSI installer or the portable ZIP. [Installation guide](docs/book/src/analysts/install.md)
 
@@ -52,6 +52,7 @@ Projects that use the new RACI checks require a reader supporting `raci-conventi
 
 ### What's new in 0.3
 
+- Draw a [process map](docs/book/src/analysts/process-map.md) of your organisation and open the models behind it (0.3.1).
 - Press **Ctrl+K** to find commands or create an editable process from one of [four templates](docs/book/src/analysts/templates.md).
 - Pan across a large diagram with the [minimap](docs/book/src/analysts/minimap.md).
 - Find undocumented activities on the [project dashboard](docs/book/src/analysts/dashboard.md) and check [RACI responsibilities](docs/book/src/analysts/conventions.md).

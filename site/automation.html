@@ -35,7 +35,7 @@
   <p class="eyebrow">Automation</p>
   <h1>The CLI and the MCP server</h1>
   <p class="lead">Every change is a typed command. The desktop app, the command-line tool and the MCP server run the same commands through the same engine. A batch applies completely or not at all, and undoes as one step.</p>
-  <p class="narrow">Every example on this page was run against the 0.2.0 command-line tool; the outputs shown are what it printed. The files used live in the <a href="https://github.com/eliobenigni7/ProcessCraft/tree/main/tests/fixtures">repository's fixtures</a>, so run the commands from a checkout. <code>processcraft-cli.exe</code> is in the installer and in the portable ZIP.</p>
+  <p class="narrow">Every example on this page was run against the 0.2.0 command-line tool, and the standalone MCP ones, whose folders became mandatory, against 0.3.1; the outputs shown are what it printed. The files used live in the <a href="https://github.com/eliobenigni7/ProcessCraft/tree/main/tests/fixtures">repository's fixtures</a>, so run the commands from a checkout. <code>processcraft-cli.exe</code> is in the installer and in the portable ZIP.</p>
   <ul class="plain">
     <li><a href="#build">Build a project</a></li>
     <li><a href="#validate">Validate against conventions</a></li>
@@ -116,7 +116,7 @@ processcraft-cli mcp --new "Invoice approval" --automation-read-root C:\models -
 
 <span class="c"># an existing file, read from one folder and saved to another</span>
 processcraft-cli mcp --in C:\models\procurement.processcraft --automation-read-root C:\models --automation-write-root C:\models\out</code></pre>
-  <p class="narrow">An MCP client sends these three lines to start; the server answers the first with its name and version and the third with the tool list (checked against 0.2.0):</p>
+  <p class="narrow">An MCP client sends these three lines to start; the server answers the first with its name and version and the third with the tool list (checked against 0.3.1):</p>
 <pre tabindex="0"><code>{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}</code></pre>
@@ -139,7 +139,7 @@ processcraft-cli mcp --in C:\models\procurement.processcraft --automation-read-r
       <li><a href="index.html#author">Contact</a></li>
     </ul>
     <p>ProcessCraft is made by <a href="index.html#author">Elio Benigni</a>, MIT licensed, and built on egui and the libraries of the <a href="https://github.com/storytold">Crafting Apps</a>. Inter and JetBrains Mono are used under the SIL Open Font License. It is an independent project and is not made or endorsed by bpmn.io or the Object Management Group.</p>
-    <p>Pre-alpha software: version 0.3.0 for Windows, experimental on Linux, unsigned.</p>
+    <p>Pre-alpha software: version 0.3.1 for Windows, experimental on Linux, unsigned.</p>
   </div>
 </footer>
 </body>

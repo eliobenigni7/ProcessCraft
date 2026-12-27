@@ -7,7 +7,7 @@ canvas.
 
 [Back to the ProcessCraft site](https://eliobenigni7.github.io/ProcessCraft/)
 
-These pages describe the 0.3.0 pre-alpha source tree for Windows and [Linux x86_64](analysts/linux.md).
+These pages describe the 0.3.1 pre-alpha source tree for Windows and [Linux x86_64](analysts/linux.md).
 [The status page](https://eliobenigni7.github.io/ProcessCraft/status.html) says what has been
 verified and what has not.
 

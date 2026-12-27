@@ -111,7 +111,7 @@ the GUI already shows).
 
 ## M6 — publish and structure
 
-**Status:** in progress. 0.3.0 shipped the HTML handbook (part of M6.1); 0.3.1 ships the process map
+**Status:** in progress. 0.3.0 shipped the HTML handbook (part of M6.1); 0.3.1 shipped the process map
 and drill-down (M6.2) and the CLI semantic diff (M6.3); see `docs/implementation/m6-evidence.md`.
 Open: the visual comparison of M6.3 and the M6.1 acceptance checks.
 
