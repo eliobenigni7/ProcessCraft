@@ -9,6 +9,7 @@ use processcraft_core::{
     bpmn_xml::{MixedXml, XmlNode},
     ids::{ElementKey, ElementSelector},
     model::{BpmnDocument, Capability, Comment, Node, ProjectData},
+    process_map::{BandKind, MapItem, MapTarget, ProcessMap},
     queries::{self, ActivityRow, RaciRow},
 };
 use std::{collections::HashMap, fmt::Write};
@@ -50,6 +51,14 @@ pub fn export_handbook(project: &ProjectData) -> Result<ExportedHandbook, Render
         include_str!("handbook.css"),
         escape(&project.description)
     );
+    let maps = entry_maps(project);
+    for (i, map) in maps.iter().enumerate() {
+        let _ = write!(
+            html,
+            r##"<li><a href="#map-{i}">{}</a></li>"##,
+            escape(&map.name)
+        );
+    }
     for (i, doc) in project.documents.iter().enumerate() {
         let _ = write!(
             html,
@@ -59,6 +68,11 @@ pub fn export_handbook(project: &ProjectData) -> Result<ExportedHandbook, Render
     }
     html.push_str(r##"<li><a href="#dictionary">Dictionary</a></li></ol></nav>
 <p class="tip">Select an activity in a diagram to read its details. Use your browser’s Find command to search the handbook or Print to save a PDF.</p></header><main>"##);
+    let mut fonts = TextEngine::new();
+    for (i, map) in maps.iter().enumerate() {
+        process_map(&mut html, project, &maps, i, map, &mut fonts)?;
+        check_size(&html)?;
+    }
     html.push_str(
         "<p><strong>RACI</strong> · R responsible · A accountable · C consulted · I informed</p>",
     );
@@ -67,7 +81,6 @@ pub fn export_handbook(project: &ProjectData) -> Result<ExportedHandbook, Render
     for comment in &project.comments {
         comments.entry(&comment.target).or_default().push(comment);
     }
-    let mut fonts = TextEngine::new();
     for (i, doc) in project.documents.iter().enumerate() {
         let _ = write!(
             html,
@@ -120,6 +133,108 @@ pub fn export_handbook(project: &ProjectData) -> Result<ExportedHandbook, Render
         bytes: html.into_bytes(),
         diagnostics,
     })
+}
+
+/// The maps in reading order: those no other map opens come first, so the handbook starts at
+/// the top of the landscape.
+fn entry_maps(project: &ProjectData) -> Vec<&ProcessMap> {
+    let nested: std::collections::HashSet<_> = project
+        .maps
+        .iter()
+        .flat_map(|map| map.items())
+        .filter_map(|item| match item.target {
+            Some(MapTarget::Map(id)) => Some(id),
+            _ => None,
+        })
+        .collect();
+    let mut maps: Vec<_> = project.maps.iter().map(|map| &**map).collect();
+    maps.sort_by_key(|map| nested.contains(&map.id));
+    maps
+}
+
+/// The drawn map, whose items link to their section, and the same items as a nested list.
+fn process_map(
+    html: &mut String,
+    project: &ProjectData,
+    maps: &[&ProcessMap],
+    i: usize,
+    map: &ProcessMap,
+    fonts: &mut TextEngine,
+) -> Result<(), RenderError> {
+    let section = |target: Option<MapTarget>| match target? {
+        MapTarget::Document(id) => {
+            let index = project.documents.iter().position(|d| d.id == id)?;
+            Some(format!("doc-{index}"))
+        }
+        MapTarget::Map(id) => {
+            let index = maps.iter().position(|m| m.id == id)?;
+            Some(format!("map-{index}"))
+        }
+    };
+    fn list(
+        html: &mut String,
+        items: &[MapItem],
+        section: &impl Fn(Option<MapTarget>) -> Option<String>,
+    ) {
+        if items.is_empty() {
+            return;
+        }
+        html.push_str("<ul>");
+        for item in items {
+            let name = escape(&item.name);
+            let _ = match section(item.target) {
+                Some(id) => write!(html, r##"<li><a href="#{id}">{name}</a>"##),
+                None => write!(html, "<li>{name}"),
+            };
+            if !item.description.trim().is_empty() {
+                let _ = write!(html, "<p>{}</p>", escape(&item.description));
+            }
+            list(html, &item.children, section);
+            html.push_str("</li>");
+        }
+        html.push_str("</ul>");
+    }
+    let built = crate::build_map(map, Appearance::Light, fonts, "Noto Sans")?;
+    let _ = write!(
+        html,
+        r##"<section id="map-{i}"><h2>{}</h2><small><a href="#contents">Contents</a></small><figure><figcaption>Process map</figcaption>"##,
+        escape(&map.name)
+    );
+    built.scene.append_svg(html, &map.name, |html| {
+        let targets: HashMap<ElementSelector, _> = map
+            .items()
+            .into_iter()
+            .filter_map(|item| Some((item.id.clone().into(), (item, section(item.target)?))))
+            .collect();
+        for hit in &built.hits {
+            if let (Some((item, id)), HitGeometry::Shape(b)) =
+                (targets.get(&hit.key.xml_id), &hit.geometry)
+            {
+                let _ = write!(
+                    html,
+                    r##"<a href="#{id}"><title>Open {}</title><rect x="{}" y="{}" width="{}" height="{}"/></a>"##,
+                    escape(&item.name),
+                    b.x,
+                    b.y,
+                    b.width,
+                    b.height
+                );
+            }
+        }
+    });
+    html.push_str("</figure>");
+    for kind in BandKind::ALL {
+        if let Some(band) = map
+            .bands
+            .iter()
+            .find(|band| band.kind == kind && !band.items.is_empty())
+        {
+            let _ = write!(html, "<h3>{}</h3>", kind.label());
+            list(html, &band.items, &section);
+        }
+    }
+    html.push_str("</section>");
+    Ok(())
 }
 
 fn activities(

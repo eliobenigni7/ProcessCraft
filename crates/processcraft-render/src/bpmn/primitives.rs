@@ -203,7 +203,7 @@ pub(super) fn polyline_path(points: &[(f32, f32)], radius: f32) -> Option<tiny_s
 
 /// Stroke [`polyline_path`] 1.5 wide with round joins, optionally dashed (`dash` on, `dash`
 /// off) continuously along the whole line, the pattern starting `offset` units in.
-pub(super) fn stroke_polyline(
+pub(crate) fn stroke_polyline(
     scene: &mut DiagramScene,
     points: &[(f32, f32)],
     color: [u8; 3],
@@ -275,7 +275,7 @@ pub(super) fn clipped_runs(
     runs
 }
 
-pub(super) fn rounded(p: &mut PathBuilder, x: f32, y: f32, w: f32, h: f32) {
+pub(crate) fn rounded(p: &mut PathBuilder, x: f32, y: f32, w: f32, h: f32) {
     rounded_corners(p, x, y, w, h, rounding(w, h), [true; 4]);
 }
 

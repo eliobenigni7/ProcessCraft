@@ -43,6 +43,7 @@ pub mod layout;
 pub mod manipulate;
 pub mod modeling;
 pub mod overlay;
+pub mod process_map;
 pub mod replace;
 pub mod rules;
 

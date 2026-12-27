@@ -367,6 +367,16 @@ type OverlayCache = (
     Arc<processcraft_core::overlay::Overlay>,
 );
 impl CanvasState {
+    /// An editor, popup or gesture is open that gives Enter and the arrows its own meaning.
+    pub(super) fn takes_keys(&self) -> bool {
+        self.gesture.is_some()
+            || self.label_edit.is_some()
+            || self.search.is_some()
+            || self.replace.is_some()
+            || self.connect_click.is_some()
+            || self.append_menu.is_some()
+            || self.paste_bpmn.is_some()
+    }
     /// The active overlay for this session, generation and document, recomputed only when
     /// one of them or the spec changes. A spec whose definition was deleted is dropped.
     pub(super) fn overlay_for(
@@ -470,6 +480,8 @@ enum PadAction {
     Append(NodeKind),
     Connect,
     Replace,
+    /// Open the model or diagram the element leads to.
+    Open,
     Delete,
     /// Lane and pool entries (bpmn-js): add a lane, split into lanes.
     AddLane(LaneLocation),
@@ -537,6 +549,7 @@ impl PadAction {
             Self::Append(_) => "Append text annotation (N)",
             Self::Connect => "Connect (C, then click or drag to the target)",
             Self::Replace => "Change type (R)",
+            Self::Open => "Open linked model (Enter)",
             Self::Delete => "Delete (Del)",
         }
     }
@@ -550,6 +563,7 @@ fn context_pad(
     element: &ElementSelector,
     screen: Rect,
     area: Rect,
+    opens: bool,
 ) -> Vec<(PadAction, Rect)> {
     use processcraft_core::{ids::ElementIdentity, modeling, rules};
     let located = rules::locate(document, element);
@@ -599,6 +613,9 @@ fn context_pad(
     }
     if !processcraft_core::replace::replace_options(document, element).is_empty() {
         actions.push(PadAction::Replace);
+    }
+    if opens {
+        actions.push(PadAction::Open);
     }
     actions.push(PadAction::Delete);
     // Kept inside the canvas, so pools and lanes wider than the view still show their pad.
@@ -1121,6 +1138,13 @@ impl ProcessCraft {
                 }]);
             }
             PadAction::Replace => self.open_replace(element),
+            PadAction::Open => {
+                let document_id = self.ctl.session.snapshot().project.documents[self.doc].id;
+                self.drill(&processcraft_core::ids::ElementKey {
+                    document_id,
+                    xml_id: element,
+                });
+            }
             PadAction::Delete => self.delete(),
             PadAction::AddLane(location) => {
                 self.lane_command(|document_id, diagram_id| Mutation::AddLane {
@@ -1385,7 +1409,7 @@ const ALIGNMENTS: [(Alignment, &str); 6] = [
 
 /// Selection productivity: select all, clipboard, align/distribute, search, auto-scroll.
 impl ProcessCraft {
-    fn current_diagram<'a>(
+    pub(super) fn current_diagram<'a>(
         &self,
         document: &'a processcraft_core::model::BpmnDocument,
     ) -> Option<&'a processcraft_core::model::Diagram> {

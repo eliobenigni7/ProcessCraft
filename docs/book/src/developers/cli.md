@@ -106,7 +106,8 @@ processcraft-cli info diagram.bpmn
 ```
 
 - The RACI CSV is UTF-8 with a byte order mark and CRLF line ends.
-- `export-image` writes SVG, PNG or PDF; `--dark` renders the dark appearance and `--scale` the size.
+- `export-image` writes SVG, PNG or PDF; for a process map give its ID as `--document-id` and leave
+  out `--diagram-id`; `--dark` renders the dark appearance and `--scale` the size.
   Attribute IDs come from `query <file> attributes <document-id>`.
 - Without `--acknowledge-native-fields`, `export-bpmn` refuses when the project holds data BPMN cannot
   carry, and says what it would leave out.

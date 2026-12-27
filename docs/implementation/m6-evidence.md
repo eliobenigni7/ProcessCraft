@@ -3,6 +3,41 @@
 What was run and measured for [M6](../plans/m6-publish-and-structure.md). The HTML handbook of 0.3.0
 is recorded in [v0.3-linux.md](v0.3-linux.md).
 
+## M6.2 Process map and drill-down (2026-12-27)
+
+Checked on Windows 11 with a debug build. The three-level fixture is
+`tests/fixtures/commands/landscape.json`: a map, a process it opens, and from there a called process
+and a collapsed sub-process.
+
+- `processcraft-core/tests/process_map.rs` and `drill_down.rs`: limits, cycles of maps, undo,
+  checkpoints, targets left dangling by a delete; every resolution case, an external namespace stays
+  opaque, each broken case gives exactly one problem.
+- `processcraft-io/tests/native.rs`: a map in the project or only in a checkpoint declares
+  `process-map-v1` and reads back; a file without the declaration is refused.
+- `processcraft-render/tests/process_map.rs`: the scene is deterministic, names wrap inside their
+  shapes, exports and hit regions agree.
+- `processcraft-cli/tests/cli.rs`: `query maps` and `query drill-targets` equal the MCP pages; a map
+  exports as SVG without a diagram ID.
+- GUI unit tests (`app/navigation.rs`, `app/process_map.rs`, `app/canvas/tests.rs`): the fixture is
+  walked down and back with key events only and without a change to the project; a name draft is
+  committed before leaving and an open dictionary draft keeps the user in place; `Ctrl`+double-click
+  and the arrow open, a plain double-click edits the label; after deleting the called model both
+  problems lead to their elements.
+- Map, model, Library and delete confirmation were looked at in the running app in light and dark,
+  and the map at 760 px width (PrintWindow).
+
+### Deviations from the plan
+
+- A sub-process that has its own diagram cannot be replaced by another element type; it can now be
+  deleted, which was refused before.
+- The handbook, planned in M6.1, already uses the map.
+
+### Limits
+
+- The keyboard walk was tested with synthetic key events, not with a screen reader.
+- The map cannot be edited by dragging; the outline is the editor.
+- A map is not part of a BPMN export, and navigation links other than a called element are not either.
+
 ## M6.3 Semantic diff: core and CLI (2026-12-27)
 
 `queries::compare_projects` holds the comparison; `compare_checkpoint` is a wrapper over it.

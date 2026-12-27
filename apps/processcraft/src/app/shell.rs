@@ -614,7 +614,10 @@ impl ProcessCraft {
             egui::pos2(content.right() - inspector_width, content.bottom()),
         );
         self.shell_panel(ui, "content", central, p.canvas, false, |app, ui| {
-            if app.view == View::Model {
+            if app.view != View::Map {
+                app.map_hidden();
+            }
+            if matches!(app.view, View::Model | View::Map) {
                 if !focus {
                     egui::Frame::new()
                         .fill(p.base)
@@ -627,7 +630,9 @@ impl ProcessCraft {
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.spacing_mut().item_spacing = egui::vec2(8.0, 4.0);
-                            if compact_height {
+                            if app.view == View::Map {
+                                app.map_header(ui);
+                            } else if compact_height {
                                 app.compact_document_header(ui);
                             } else {
                                 app.document_header(ui);
@@ -654,7 +659,11 @@ impl ProcessCraft {
                         .size_range(80.0..=max)
                         .show(ui, |ui| app.bottom_panel_ui(ui));
                 }
-                app.canvas_ui(ui);
+                if app.view == View::Map {
+                    app.process_map_ui(ui);
+                } else {
+                    app.canvas_ui(ui);
+                }
             } else {
                 ui.add_space(10.0);
                 egui::ScrollArea::vertical()
@@ -1224,7 +1233,7 @@ impl ProcessCraft {
         ))
     }
     /// Undo, Redo, Save, Export and Validate: the document's own actions, beside its title.
-    fn document_actions(&mut self, ui: &mut egui::Ui, labels: bool) {
+    pub(super) fn document_actions(&mut self, ui: &mut egui::Ui, labels: bool) {
         let snap = self.ctl.session.snapshot();
         let can_undo = snap.undo_count > 0 || self.has_drafts();
         let can_redo = snap.redo_count > 0;
@@ -1280,6 +1289,14 @@ impl ProcessCraft {
     fn compact_document_header(&mut self, ui: &mut egui::Ui) {
         let snapshot = self.ctl.session.snapshot();
         ui.horizontal(|ui| {
+            if self.can_go_back()
+                && ui
+                    .small_button("‹ Back")
+                    .on_hover_text("Return to where you came from (Alt+Left)")
+                    .clicked()
+            {
+                self.go_back();
+            }
             if let Some(document) = self.current_document(&snapshot) {
                 ui.add_sized(
                     [ui.available_width().min(220.0), 24.0],
@@ -1306,7 +1323,9 @@ impl ProcessCraft {
     fn document_header(&mut self, ui: &mut egui::Ui) {
         let snap = self.ctl.session.snapshot();
         let p = self.theme.palette();
-        if let Some(doc) = self.current_document(&snap) {
+        if !self.breadcrumb_ui(ui)
+            && let Some(doc) = self.current_document(&snap)
+        {
             ui.label(
                 egui::RichText::new(format!(
                     "{}  ›  {}",
@@ -1795,20 +1814,27 @@ impl ProcessCraft {
                 crate::theme::regular(12.5),
                 p.text,
             );
-            if response.clicked() && self.prepare_navigation() {
-                let snap = self.ctl.session.snapshot();
-                if let Some(index) = snap
-                    .project
-                    .documents
-                    .iter()
-                    .position(|d| d.id == problem.document_id)
-                {
-                    self.doc = index;
-                    self.process_id = None;
-                    self.diagram_id = None;
-                    self.select(problem.element_id);
-                }
+            if response.clicked() {
+                self.open_problem(&problem);
             }
+        }
+    }
+    /// Show the element, or the process map item, a problem is about.
+    pub(super) fn open_problem(&mut self, problem: &processcraft_core::Diagnostic) {
+        if !self.prepare_navigation() {
+            return;
+        }
+        let snap = self.ctl.session.snapshot();
+        let id = problem.document_id;
+        if snap.project.maps.iter().any(|m| m.id == id) {
+            self.open_map(id);
+            self.map.selected = problem.element_id.as_ref().and_then(navigation::item_id);
+        } else if let Some(index) = snap.project.documents.iter().position(|d| d.id == id) {
+            self.view = View::Model;
+            self.doc = index;
+            self.process_id = None;
+            self.diagram_id = None;
+            self.select(problem.element_id.clone());
         }
     }
 }
@@ -1865,6 +1891,10 @@ impl ProcessCraft {
                     ExportKind::Image(processcraft_render::ExportFormat::Pdf),
                 ),
             ] {
+                if self.view == View::Map && matches!(format, ExportKind::Bpmn | ExportKind::Drawio)
+                {
+                    continue;
+                }
                 if ui.button(label).clicked() {
                     self.export_document(&ctx, format);
                 }
@@ -1888,6 +1918,27 @@ impl ProcessCraft {
         let snap = self.ctl.session.snapshot();
         if matches!(format, ExportKind::Handbook) {
             self.effects.handbook(ctx.clone(), snap.project);
+            return;
+        }
+        if self.view == View::Map {
+            let map = snap
+                .project
+                .maps
+                .iter()
+                .find(|m| Some(m.id) == self.map.open);
+            if let (Some(map), ExportKind::Image(format)) = (map, format) {
+                let appearance = if self.theme == Theme::Dark {
+                    Appearance::Dark
+                } else {
+                    Appearance::Light
+                };
+                self.effects
+                    .export_map(ctx.clone(), map.clone(), format, appearance);
+            } else {
+                self.ctl.error =
+                    "A process map has no BPMN or draw.io form; export it as SVG, PNG or PDF."
+                        .into();
+            }
             return;
         }
         if let Some(doc) = self.current_document(&snap) {

@@ -56,6 +56,35 @@ fn import_result(
         Err(error) => ResultValue::Failed(format!("Import failed: {error}")),
     }
 }
+fn image_options(format: ExportFormat, appearance: Appearance) -> ExportOptions {
+    ExportOptions {
+        format,
+        appearance: if format == ExportFormat::Pdf {
+            Appearance::Light
+        } else {
+            appearance
+        },
+        scale: 1.0,
+        acknowledge_diagnostics: true,
+    }
+}
+fn image_result(
+    format: ExportFormat,
+    result: Result<processcraft_render::ExportedDiagram, processcraft_render::RenderError>,
+) -> ResultValue {
+    match result {
+        Ok(out) => ResultValue::Export {
+            bytes: out.bytes,
+            report: out.diagnostics,
+            extension: match format {
+                ExportFormat::Svg => "svg",
+                ExportFormat::Png => "png",
+                ExportFormat::Pdf => "pdf",
+            },
+        },
+        Err(e) => ResultValue::Failed(format!("Export failed: {e}")),
+    }
+}
 pub struct UncertainExport {
     writer: WriterSession,
     bytes: Vec<u8>,
@@ -185,6 +214,26 @@ impl Effects {
         });
     }
 
+    pub fn export_map(
+        &mut self,
+        ctx: egui::Context,
+        map: Arc<processcraft_core::process_map::ProcessMap>,
+        format: ExportFormat,
+        appearance: Appearance,
+    ) {
+        self.start(ctx, "Preparing export…", move || {
+            image_result(
+                format,
+                processcraft_render::export_map(
+                    &map,
+                    image_options(format, appearance),
+                    &mut TextEngine::new(),
+                    "Noto Sans",
+                ),
+            )
+        });
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn export(
         &mut self,
@@ -225,34 +274,17 @@ impl Effects {
                     return ResultValue::Failed("No diagram selected.".into());
                 };
                 let mut fonts = TextEngine::new();
-                match processcraft_render::export_diagram_with_overlay(
-                    document,
-                    &diagram,
-                    ExportOptions {
-                        format,
-                        appearance: if format == ExportFormat::Pdf {
-                            Appearance::Light
-                        } else {
-                            appearance
-                        },
-                        scale: 1.0,
-                        acknowledge_diagnostics: true,
-                    },
-                    &mut fonts,
-                    "Noto Sans",
-                    overlay.as_deref(),
-                ) {
-                    Ok(out) => ResultValue::Export {
-                        bytes: out.bytes,
-                        report: out.diagnostics,
-                        extension: match format {
-                            ExportFormat::Svg => "svg",
-                            ExportFormat::Png => "png",
-                            ExportFormat::Pdf => "pdf",
-                        },
-                    },
-                    Err(e) => ResultValue::Failed(format!("Export failed: {e}")),
-                }
+                image_result(
+                    format,
+                    processcraft_render::export_diagram_with_overlay(
+                        document,
+                        &diagram,
+                        image_options(format, appearance),
+                        &mut fonts,
+                        "Noto Sans",
+                        overlay.as_deref(),
+                    ),
+                )
             } else {
                 match interchange::export_bpmn(&project, doc, true) {
                     Ok(out) => {

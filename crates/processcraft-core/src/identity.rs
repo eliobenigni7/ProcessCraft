@@ -319,6 +319,7 @@ fn same_checkpoint(a: &Checkpoint, b: &Checkpoint) -> bool {
             &p.attribute_definitions,
             &p.attribute_values,
             &p.conventions,
+            &p.maps,
         ))
         .ok()
     };
@@ -630,6 +631,7 @@ impl ProjectData {
         }
         crate::attributes::validate_project(self)?;
         crate::conventions::validate_project(self)?;
+        crate::process_map::validate_project(self)?;
         cache.checkpoints = validated;
         cache.resources = self.resources.clone();
         // Keep the current documents plus a few earlier versions, so undo and redo

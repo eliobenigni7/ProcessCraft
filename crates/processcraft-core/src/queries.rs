@@ -12,6 +12,8 @@ use crate::{
 use std::collections::HashMap;
 
 pub mod dashboard;
+mod navigation;
+pub use navigation::*;
 
 /// Scalar model fields use JSON Pointer paths so bounded pages do not need to
 /// truncate large nested reference lists or lose absent values.
@@ -615,6 +617,21 @@ pub fn library_search(project: &ProjectData, text: &str) -> Vec<DocumentId> {
             .then_with(|| a.id.to_string().cmp(&b.id.to_string()))
     });
     docs.into_iter().map(|d| d.id).collect()
+}
+/// Process maps whose name contains `text`, sorted by name (the map counterpart of
+/// [`library_search`]).
+pub fn process_maps<'a>(
+    project: &'a ProjectData,
+    text: &str,
+) -> Vec<&'a std::sync::Arc<crate::process_map::ProcessMap>> {
+    let text = text.to_lowercase();
+    let mut maps: Vec<_> = project
+        .maps
+        .iter()
+        .filter(|map| map.name.to_lowercase().contains(&text))
+        .collect();
+    maps.sort_by_key(|map| (map.name.to_lowercase(), map.id.to_string()));
+    maps
 }
 pub fn dictionary_usages(project: &ProjectData, id: DictionaryEntryId) -> Vec<ElementKey> {
     let mut keys: Vec<_> = project
@@ -1270,6 +1287,9 @@ pub struct CheckpointComparison {
     pub resources_changed: bool,
     pub comments_changed: bool,
     pub links_changed: bool,
+    /// Process maps differ from the checkpoint.
+    #[serde(default)]
+    pub maps_changed: bool,
     pub added_links: Vec<NavigationLink>,
     pub removed_links: Vec<NavigationLink>,
     pub added_dictionary_links: Vec<DictionaryLink>,
@@ -1666,6 +1686,7 @@ pub fn compare_projects(base: &ProjectData, project: &ProjectData) -> Option<Che
             != serde_json::to_value(&base.comments).ok(),
         links_changed: serde_json::to_value(&project.links).ok()
             != serde_json::to_value(&base.links).ok(),
+        maps_changed: project.maps != base.maps,
         project_properties_changed: project.name != base.name
             || project.description != base.description
             || serde_json::to_value(&project.folders).ok()

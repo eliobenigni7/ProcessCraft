@@ -73,6 +73,9 @@ independent of both and can run in parallel with either; its visual part needs o
 
 ## Task M6.2: Process map and drill-down
 
+**Status:** implemented (2026-12-27). Evidence and deviations:
+[m6-evidence.md](../implementation/m6-evidence.md).
+
 **Own:** new `crates/processcraft-core/src/process_map.rs`; `crates/processcraft-core/src/{model,
 commands,identity,history,queries,validation}.rs`; `crates/processcraft-io/src/native.rs`; new
 `crates/processcraft-render/src/map.rs`; `apps/processcraft/src/app/{canvas,shell,analyst_views}.rs`,
@@ -81,40 +84,40 @@ new `apps/processcraft/src/app/process_map.rs`; `apps/processcraft-cli/src/{args
 
 ### Process map
 
-- [ ] Model in `process_map.rs`: `ProcessMap { id: DocumentId, name, folder: Option<XmlId>, bands:
+- [x] Model in `process_map.rs`: `ProcessMap { id: DocumentId, name, folder: Option<XmlId>, bands:
   Vec<MapBand> }`, `MapBand { kind: Management | Core | Support, items: Vec<MapItem> }`, `MapItem {
   id: XmlId, name, description, target: Option<MapTarget>, children: Vec<MapItem> }`, `MapTarget`:
   `Document(DocumentId)` or `Map(DocumentId)`. The map is structured data with no stored geometry;
   the renderer lays it out (management band on top, core items as a chevron chain, support band
   below). Limits: 200 items per map, depth 4, 100 maps per project.
-- [ ] `ProjectData.maps: Vec<Arc<ProcessMap>>` (serde default, skipped when empty), also in
+- [x] `ProjectData.maps: Vec<Arc<ProcessMap>>` (serde default, skipped when empty), also in
   `FrozenProject`. `ProjectData::validate()` checks unique IDs across documents and maps, folder
   existence and acyclic map-to-map targets. A target that no longer exists is allowed and reported
   as a diagnostic. Native capability `"process-map-v1"`
   written only when a map exists (`native.rs`, same pattern as M5.1).
-- [ ] Commands: `CreateProcessMap { map }`, `SetProcessMap { map }` (whole-value replace, like
+- [x] Commands: `CreateProcessMap { map }`, `SetProcessMap { map }` (whole-value replace, like
   `SetSupportingCatalog`), `DeleteProcessMap { map_id }`, with descriptors. `DeleteDocument` and
   `DeleteProcessMap` leave items that targeted the removed document in place with a dangling target,
   which is reported as a diagnostic rather than silently cleared.
-- [ ] Render: `map.rs` builds a `DiagramScene` from a `ProcessMap` with the shared `TextEngine`
+- [x] Render: `map.rs` builds a `DiagramScene` from a `ProcessMap` with the shared `TextEngine`
   (deterministic layout, same fonts), plus hit regions per item. It is used by the canvas, by
   SVG/PNG/PDF export and by the handbook.
-- [ ] Library: maps appear in the library list and search (`queries::library_search`) with a kind
+- [x] Library: maps appear in the library list and search (`queries::library_search`) with a kind
   label; rename and move reuse `DocumentProperties` semantics through `SetProcessMap`.
-- [ ] Desktop: opening a map shows the rendered scene read-only on the canvas area and an outline
+- [x] Desktop: opening a map shows the rendered scene read-only on the canvas area and an outline
   editor in the side panel (`process_map.rs`): add, rename, reorder and remove items, choose the
   target from a document picker. Every edit submits `SetProcessMap`. Keyboard access as for the
   existing outline.
 
 ### Drill-down
 
-- [ ] `Mutation::SetNavigationLink { source: ElementKey, target: Option<DocumentId>, label: String }`
+- [x] `Mutation::SetNavigationLink { source: ElementKey, target: Option<DocumentId>, label: String }`
   with a descriptor; allowed sources are call activities, collapsed sub-processes and (for M8)
   business rule tasks. At most one link per source. The existing invariant stays: a link always
   points at an existing document. `DeleteDocument` keeps removing inbound links but now names each
   removed link in `ChangeSet.warnings` (the existing `warn` facility), and the GUI delete
   confirmation lists them from a new `queries::inbound_links(project, document_id)`.
-- [ ] `queries::drill_target(project, &ElementKey) -> DrillTarget` in `queries.rs`:
+- [x] `queries::drill_target(project, &ElementKey) -> DrillTarget` in `queries.rs`:
   1. a `NavigationLink` from the element → `Document(id)`;
   2. `NodeDetails::CallActivity { called_element }` whose `QNameRef` matches the
      `DefinitionsMetadata.target_namespace` and a process ID of another project document →
@@ -122,11 +125,11 @@ new `apps/processcraft/src/app/process_map.rs`; `apps/processcraft-cli/src/{args
   3. a collapsed sub-process with its own diagram → `Diagram(diagram_id)`;
   4. a call activity whose project-local `called_element` resolves to nothing →
      `Broken(reason)`; otherwise `None`.
-- [ ] Problems: `ProjectData::diagnostics()` reports `unresolvedCalledElement` when a call
+- [x] Problems: `ProjectData::diagnostics()` reports `unresolvedCalledElement` when a call
   activity's namespace belongs to a project document but the process is missing (an external
   namespace stays opaque, as `activity_reference_issues` treats it today), and `brokenMapTarget`.
   The existing `incompleteCallActivity` is unchanged.
-- [ ] Desktop: a drill-down action on elements with a `DrillTarget` — the marker on the shape, the
+- [x] Desktop: a drill-down action on elements with a `DrillTarget` — the marker on the shape, the
   context pad, Enter on the selected element, and Ctrl+double-click (Decision 4). It goes
   through `prepare_navigation()` so drafts are committed or kept, then switches `self.doc` /
   `self.diagram_id`. A breadcrumb in the document header (`shell.rs`) records the path of
@@ -134,7 +137,7 @@ new `apps/processcraft/src/app/process_map.rs`; `apps/processcraft-cli/src/{args
   breadcrumb (`ScopeInfo.label` in `canvas.rs`) is the visual precedent. The trail is view state.
   The inspector of a call activity offers "Link to process…", which sets the `NavigationLink` and,
   when the target has a target namespace, `called_element` in the same batch.
-- [ ] CLI `query drill-targets <document_id>` and MCP `Query::DrillTargets` in `mcp.rs` and
+- [x] CLI `query drill-targets <document_id>` and MCP `Query::DrillTargets` in `mcp.rs` and
   `attachment.rs`, so an agent can follow the hierarchy.
 
 **Tests:** new `crates/processcraft-core/tests/process_map.rs` (limits, cycles, target validation,

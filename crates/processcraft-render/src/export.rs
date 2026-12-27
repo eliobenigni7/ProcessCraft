@@ -1,5 +1,5 @@
 //! In-memory full-diagram export. File capabilities remain the caller's responsibility.
-use crate::{Appearance, BpmnScene, RenderError, TextEngine};
+use crate::{Appearance, BpmnScene, DiagramScene, RenderError, TextEngine};
 use processcraft_core::{
     ids::ElementSelector,
     model::{BpmnDocument, Capability},
@@ -68,10 +68,7 @@ pub fn export_diagram_with_overlay(
             "Document does not have a qualified editable scene",
         ));
     }
-    if !options.scale.is_finite() || !crate::ZOOM_RANGE.contains(&options.scale) {
-        return Err(RenderError("Export scale must be finite within 0.125..8"));
-    }
-    let mut built = BpmnScene::build_with_overlay(
+    let built = BpmnScene::build_with_overlay(
         document,
         diagram_id,
         options.appearance,
@@ -79,14 +76,26 @@ pub fn export_diagram_with_overlay(
         family,
         overlay,
     )?;
-    if options.format == ExportFormat::Pdf {
-        built.diagnostics.push(crate::pdf::OUTLINE_NOTICE.into());
+    encode(built.scene, built.origin, built.diagnostics, options)
+}
+/// Encode a finished scene; shared by diagrams and process maps.
+pub(crate) fn encode(
+    scene: DiagramScene,
+    origin: (f64, f64),
+    mut diagnostics: Vec<String>,
+    options: ExportOptions,
+) -> Result<ExportedDiagram, RenderError> {
+    if !options.scale.is_finite() || !crate::ZOOM_RANGE.contains(&options.scale) {
+        return Err(RenderError("Export scale must be finite within 0.125..8"));
     }
-    if !options.acknowledge_diagnostics && !built.diagnostics.is_empty() {
+    if options.format == ExportFormat::Pdf {
+        diagnostics.push(crate::pdf::OUTLINE_NOTICE.into());
+    }
+    if !options.acknowledge_diagnostics && !diagnostics.is_empty() {
         return Err(RenderError("Export diagnostics require acknowledgement"));
     }
-    let width = (built.scene.width() * options.scale).ceil() as u32;
-    let height = (built.scene.height() * options.scale).ceil() as u32;
+    let width = (scene.width() * options.scale).ceil() as u32;
+    let height = (scene.height() * options.scale).ceil() as u32;
     if options.format != ExportFormat::Pdf
         && (width == 0
             || height == 0
@@ -99,19 +108,18 @@ pub fn export_diagram_with_overlay(
         ));
     }
     let bytes = match options.format {
-        ExportFormat::Png => built
-            .scene
+        ExportFormat::Png => scene
             .rasterize(options.scale)?
             .encode_png()
             .map_err(|_| RenderError("PNG encoding failed"))?,
         ExportFormat::Svg => {
-            let svg = built.scene.to_svg();
+            let svg = scene.to_svg();
             let old = format!(
                 "width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\">",
-                built.scene.width(),
-                built.scene.height(),
-                built.scene.width(),
-                built.scene.height()
+                scene.width(),
+                scene.height(),
+                scene.width(),
+                scene.height()
             );
             let new = format!(
                 "width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\"><g transform=\"scale({})\">",
@@ -119,14 +127,14 @@ pub fn export_diagram_with_overlay(
             );
             // Reported after the acknowledgement gate: nothing is lost relative to
             // the scene, so this is information rather than a lossy diagnostic.
-            built.diagnostics.push(crate::scene::SVG_TEXT_NOTICE.into());
+            diagnostics.push(crate::scene::SVG_TEXT_NOTICE.into());
             svg.replacen(&old, &new, 1)
                 .replacen("</svg>", "</g></svg>", 1)
                 .into_bytes()
         }
         ExportFormat::Pdf => {
-            let (bytes, pages) = crate::pdf::export(&built.scene, options.scale)?;
-            built.diagnostics.push(if pages == 1 {
+            let (bytes, pages) = crate::pdf::export(&scene, options.scale)?;
+            diagnostics.push(if pages == 1 {
                 "PDF uses 1 A4 landscape page with 24-point margins; a diagram that fits at half the selected scale or more is shrunk onto that page.".into()
             } else {
                 format!("PDF uses {pages} A4 landscape page(s), tiled at the selected scale with 24-point margins. Page boundaries can split shapes and labels; reduce scale for fewer pages.")
@@ -136,9 +144,9 @@ pub fn export_diagram_with_overlay(
     };
     Ok(ExportedDiagram {
         bytes,
-        origin: built.origin,
-        logical_size: (built.scene.width(), built.scene.height()),
+        origin,
+        logical_size: (scene.width(), scene.height()),
         pixel_size: (width, height),
-        diagnostics: built.diagnostics,
+        diagnostics,
     })
 }

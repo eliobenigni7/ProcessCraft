@@ -29,5 +29,8 @@ pub use export::{
     preflight_diagram,
 };
 
+mod map;
+pub use map::{MapScene, build_map, export_map};
+
 mod handbook;
 pub use handbook::{ExportedHandbook, export_handbook};

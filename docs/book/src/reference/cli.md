@@ -67,16 +67,16 @@ Options:
 ```text
 Render one diagram to SVG, PNG or PDF
 
-Usage: processcraft-cli export-image [OPTIONS] --document-id <DOCUMENT_ID> --diagram-id <DIAGRAM_ID> --format <FORMAT> --out <OUT> <INPUT>
+Usage: processcraft-cli export-image [OPTIONS] --document-id <DOCUMENT_ID> --format <FORMAT> --out <OUT> <INPUT>
 
 Arguments:
   <INPUT>  Input .processcraft project
 
 Options:
       --document-id <DOCUMENT_ID>
-          Document ID (listed by `info`)
+          Document ID (listed by `info`) or process map ID (listed by `query maps`)
       --diagram-id <DIAGRAM_ID>
-          Diagram ID within the document (listed by `info`)
+          Diagram ID within the document (listed by `info`); not used for a process map
       --format <FORMAT>
           Image format [possible values: svg, png, pdf]
       --out <OUT>
@@ -228,6 +228,8 @@ Commands:
   table               
   raci                RACI matrix of one process: role columns, activity rows, R/A/C/I cells
   diagnostics         Diagnostics of the stored conventions profile (built-in checks when none is stored)
+  maps                Process maps with their bands, items and targets
+  drill-targets       Where the elements of a model, or the items of a process map, lead: linked models, called processes, subprocess diagrams and targets that are missing
   attributes          Read custom attribute definitions and per-element values of one document
   replace-options     List the BPMN types an element or sequence flow can be replaced with (replaceElement targets)
   help                Print this message or the help of the given subcommand(s)

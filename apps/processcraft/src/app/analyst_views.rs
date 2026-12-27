@@ -212,6 +212,14 @@ impl ProcessCraft {
             View::Dashboard => self.dashboard_ui(ui),
             View::Library => {
                 let library = queries::library_search(project, &self.library_filter);
+                let maps: Vec<_> = queries::process_maps(project, &self.library_filter)
+                    .into_iter()
+                    .filter(|m| {
+                        self.folder_selected
+                            .as_ref()
+                            .is_none_or(|folder| m.folder.as_ref() == Some(folder))
+                    })
+                    .collect();
                 ui.horizontal(|ui| {
                     ui.heading("Library");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -219,6 +227,9 @@ impl ProcessCraft {
                             self.new_model();
                         }
                         self.templates_menu(ui);
+                        if ui.button("New process map").clicked() {
+                            self.new_map();
+                        }
                         if ui.button("Dashboard").clicked() {
                             self.open_dashboard();
                         }
@@ -264,6 +275,17 @@ impl ProcessCraft {
                         "{count} {}",
                         if count == 1 { "model" } else { "models" }
                     ));
+                    if !maps.is_empty() {
+                        ui.label(format!(
+                            "{} {}",
+                            maps.len(),
+                            if maps.len() == 1 {
+                                "process map"
+                            } else {
+                                "process maps"
+                            }
+                        ));
+                    }
                     ui.menu_button("Folders…", |ui| {
                         let label = ui.label("Folder name");
                         ui.text_edit_singleline(&mut self.folder_name)
@@ -352,29 +374,46 @@ impl ProcessCraft {
                                     })
                                 })
                                 .collect();
-                            let items: Vec<_> = docs
-                                .iter()
-                                .map(|(index, doc)| TableItem {
-                                    key: doc.id.to_string(),
-                                    cells: vec![
-                                        doc.name.clone(),
-                                        doc.folder
+                            let folder_name = |id: &Option<XmlId>| {
+                                id.as_ref()
+                                    .and_then(|id| project.folders.iter().find(|f| &f.id == id))
+                                    .map_or("Root", |f| f.name.as_str())
+                                    .to_owned()
+                            };
+                            let listed = self
+                                .map
+                                .listed
+                                .filter(|id| maps.iter().any(|m| m.id == *id));
+                            // Maps first: they are the way into the models.
+                            let map_items = maps.iter().map(|map| TableItem {
+                                key: map.id.to_string(),
+                                cells: vec![
+                                    map.name.clone(),
+                                    folder_name(&map.folder),
+                                    "Process map".into(),
+                                    "Editable".into(),
+                                ],
+                                tooltip: "Process map".into(),
+                                selected: listed == Some(map.id),
+                            });
+                            let items: Vec<_> = map_items
+                                .chain(docs.iter().map(|(index, doc)| {
+                                    TableItem {
+                                        key: doc.id.to_string(),
+                                        cells: vec![
+                                            doc.name.clone(),
+                                            folder_name(&doc.folder),
+                                            "BPMN".into(),
+                                            capability_label(&doc.capability).into(),
+                                        ],
+                                        tooltip: doc
+                                            .provenance
                                             .as_ref()
-                                            .and_then(|id| {
-                                                project.folders.iter().find(|f| &f.id == id)
-                                            })
-                                            .map_or("Root", |f| f.name.as_str())
+                                            .map_or("Local model", |p| p.source_name.as_str())
                                             .into(),
-                                        "BPMN".into(),
-                                        capability_label(&doc.capability).into(),
-                                    ],
-                                    tooltip: doc
-                                        .provenance
-                                        .as_ref()
-                                        .map_or("Local model", |p| p.source_name.as_str())
-                                        .into(),
-                                    selected: self.doc == *index,
-                                })
+                                        selected: listed.is_none() && self.doc == *index,
+                                    }
+                                }))
                                 .collect();
                             let height = (ui.available_height() - 48.0).max(120.0);
                             if let Some((row, double)) = data_table(
@@ -385,8 +424,15 @@ impl ProcessCraft {
                                 &items,
                                 height,
                             ) {
-                                let index = docs[row].0;
-                                if self.prepare_navigation() {
+                                if !self.prepare_navigation() {
+                                } else if let Some(map) = maps.get(row) {
+                                    self.map.listed = Some(map.id);
+                                    if double {
+                                        self.open_map(map.id);
+                                    }
+                                } else {
+                                    let index = docs[row - maps.len()].0;
+                                    self.map.listed = None;
                                     self.doc = index;
                                     self.process_id = None;
                                     self.diagram_id = None;
@@ -572,12 +618,17 @@ impl ProcessCraft {
                 }
             }
             View::Table => self.activity_table_ui(ui, project),
-            View::Model => {}
+            View::Model | View::Map => {}
         }
     }
 
     fn library_details(&mut self, ui: &mut egui::Ui, project: &ProjectData, scroll: bool) {
+        let listed = project.maps.iter().find(|m| Some(m.id) == self.map.listed);
         let mut contents = |ui: &mut egui::Ui| {
+            if let Some(map) = listed {
+                self.map_details_ui(ui, map);
+                return;
+            }
             ui.heading("Model details");
             if let Some(doc) = project.documents.get(self.doc) {
                 ui.add_space(8.0);
@@ -661,6 +712,9 @@ impl ProcessCraft {
                         }
                     }
                 });
+                if ui.button("Delete model…").clicked() {
+                    self.ask_delete(doc.id);
+                }
             } else {
                 ui.label("Select a model to see its details.");
             }

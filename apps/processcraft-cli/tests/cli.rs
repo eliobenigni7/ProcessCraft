@@ -2212,3 +2212,116 @@ mod diff {
         );
     }
 }
+
+#[test]
+fn maps_and_drill_targets_are_the_same_from_the_cli_and_mcp_and_a_map_exports_as_an_image() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+    let order = "21111111-1111-4111-8111-111111111111";
+    let map = "24444444-4444-4444-8444-444444444444";
+    let batch = fixture().with_file_name("landscape.json");
+    let t = Temp::new();
+    let project = t.path("landscape.processcraft");
+    let ok = |args: &[&std::ffi::OsStr]| {
+        let result = cli(args, &t.0);
+        let stderr = String::from_utf8_lossy(&result.stderr).into_owned();
+        assert!(result.status.success(), "{stderr}");
+        result.stdout
+    };
+    ok(&[
+        "run".as_ref(),
+        "--new".as_ref(),
+        "Landscape".as_ref(),
+        "--batch".as_ref(),
+        batch.as_os_str(),
+        "--out".as_ref(),
+        project.as_os_str(),
+    ]);
+    let query = |args: &[&str]| -> serde_json::Value {
+        let mut all: Vec<&std::ffi::OsStr> = vec!["query".as_ref(), project.as_os_str()];
+        all.extend(args.iter().map(std::ffi::OsStr::new));
+        serde_json::from_slice(&ok(&all)).unwrap()
+    };
+    let maps = query(&["maps"]);
+    let targets = query(&["drill-targets", order]);
+    assert_eq!(maps["maps"][0]["name"], "Company landscape");
+    assert_eq!(targets["targets"].as_array().unwrap().len(), 3);
+    assert!(
+        !query(&["drill-targets", map])["targets"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+
+    let mut child = command(&t.0)
+        .args(["mcp", "--new", "Landscape"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    let mut call = |id: u32, method: &str, params: serde_json::Value| {
+        writeln!(
+            input,
+            "{}",
+            serde_json::json!({"jsonrpc":"2.0","id":id,"method":method,"params":params})
+        )
+        .unwrap();
+        let mut line = String::new();
+        output.read_line(&mut line).unwrap();
+        serde_json::from_str::<serde_json::Value>(&line).unwrap()["result"].clone()
+    };
+    call(
+        1,
+        "initialize",
+        serde_json::json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}),
+    );
+    let mut tool = |id: u32, name: &str, arguments: serde_json::Value| {
+        let params = serde_json::json!({"name": name, "arguments": arguments});
+        call(id, "tools/call", params)["structuredContent"].clone()
+    };
+    let session = tool(2, "inspect", serde_json::json!({}))["sessionId"].clone();
+    let request: serde_json::Value = serde_json::from_slice(&fs::read(&batch).unwrap()).unwrap();
+    let applied = tool(
+        3,
+        "apply",
+        serde_json::json!({"sessionId":session,"requestId":"landscape","expectedGeneration":0,"request":request}),
+    );
+    assert_eq!(applied["ok"], true, "{applied}");
+    let page = tool(
+        4,
+        "query",
+        serde_json::json!({"kind":"maps","offset":0,"limit":100}),
+    );
+    assert_eq!(page["items"], maps["maps"], "{page}");
+    let page = tool(
+        5,
+        "query",
+        serde_json::json!({"kind":"drillTargets","document_id":order,"offset":0,"limit":100}),
+    );
+    assert_eq!(page["items"], targets["targets"], "{page}");
+    let _ = child.kill();
+    let _ = child.wait();
+
+    // A map has no diagrams, so the diagram ID is left out; a model still needs one.
+    let out = t.path("map.svg");
+    let mut export: Vec<&std::ffi::OsStr> = vec![
+        "export-image".as_ref(),
+        project.as_os_str(),
+        "--document-id".as_ref(),
+        map.as_ref(),
+        "--format".as_ref(),
+        "svg".as_ref(),
+        "--out".as_ref(),
+        out.as_os_str(),
+        "--acknowledge-diagnostics".as_ref(),
+    ];
+    ok(&export);
+    assert!(fs::read_to_string(&out).unwrap().starts_with("<svg"));
+    let model = t.path("model.svg");
+    export[3] = order.as_ref();
+    export[7] = model.as_os_str();
+    assert!(!cli(&export, &t.0).status.success());
+    assert!(!model.exists());
+}

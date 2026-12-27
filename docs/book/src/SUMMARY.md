@@ -13,6 +13,7 @@
 - [Project handbook](analysts/handbook.md)
 - [Tutorial: a procurement process](analysts/tutorial.md)
 - [Drawing on the canvas](analysts/modeling.md)
+- [Process maps and linked models](analysts/process-map.md)
 - [Attributes, heatmaps and the activity table](analysts/attributes.md)
 - [Conventions and RACI](analysts/conventions.md)
 - [Opening and exporting files](analysts/files.md)

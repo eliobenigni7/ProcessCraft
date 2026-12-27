@@ -125,7 +125,8 @@ impl ProcessCraft {
                     self.paint_hover_outline(&frame, &sel);
                     self.paint_resize_handles(&frame, &sel);
                     let (pad, pad_owner) = self.paint_context_pad(&frame, &sel);
-                    let click_consumed = self.click_to_connect(&frame);
+                    let click_consumed =
+                        self.open_marks(&frame, &pad) || self.click_to_connect(&frame);
                     self.begin_gesture(&frame, &sel, &pad, click_consumed);
                     let pad_pressed = self.pad_click(&frame, &sel, &pad, pad_owner, click_consumed);
                     let on_handle = self.select_click(&frame, &sel, click_consumed, pad_pressed);
@@ -230,16 +231,18 @@ impl ProcessCraft {
             let key = format!("{base}:{}:{}:{zoom}", camera.0, camera.1);
             self.renderer.submit(crate::jobs::RenderJob {
                 key: key.clone(),
-                document: d.clone(),
-                diagram: diagram.id.selector(),
+                target: crate::jobs::RenderTarget::Diagram {
+                    document: d.clone(),
+                    diagram: diagram.id.selector(),
+                    view,
+                    overlay,
+                },
                 appearance: match (self.theme == Theme::Dark, interactive) {
                     (false, false) => Appearance::Light,
                     (true, false) => Appearance::Dark,
                     (false, true) => Appearance::CanvasLight,
                     (true, true) => Appearance::CanvasDark,
                 },
-                view,
-                overlay,
                 context: ctx.clone(),
             });
             self.render_failed = false;
@@ -627,7 +630,11 @@ impl ProcessCraft {
             && pad_idle
         {
             let screen = to_screen(rect, camera, zoom, &shape.bounds);
-            pad = context_pad(d, &shape.element, screen, rect);
+            let opens = self
+                .drill_rows(f.snap, d.id)
+                .iter()
+                .any(|row| row.key.xml_id == shape.element);
+            pad = context_pad(d, &shape.element, screen, rect, opens);
             pad_owner = Some(shape.element.clone());
         } else if let Some(edge) = selected_edge
             && pad_idle
@@ -671,6 +678,70 @@ impl ProcessCraft {
             }
         }
         (pad, pad_owner)
+    }
+    /// A button on the corner of every shape that leads to another model or diagram; true when
+    /// it took this frame's click.
+    fn open_marks(&mut self, f: &CanvasFrame<'_>, pad: &[(PadAction, Rect)]) -> bool {
+        let rows = self.drill_rows(f.snap, f.d.id);
+        if rows.is_empty() || self.canvas.connect_click.is_some() {
+            return false;
+        }
+        let clicked = f
+            .response
+            .clicked()
+            .then(|| f.response.interact_pointer_pos())
+            .flatten()
+            .filter(|pos| !pad.iter().any(|(_, r)| r.contains(*pos)));
+        let mut open = None;
+        for row in rows.iter() {
+            let shapes = f.diagram.shapes.iter();
+            for shape in shapes.filter(|s| s.element == row.key.xml_id) {
+                let screen = to_screen(f.rect, f.camera, f.zoom, &shape.bounds);
+                // Too small to hold a button: Enter and Ctrl+double-click still work.
+                if screen.width() < 56.0 || screen.height() < 40.0 || !f.rect.intersects(screen) {
+                    continue;
+                }
+                let mark = Rect::from_center_size(
+                    screen.right_bottom() - Vec2::splat(14.0),
+                    Vec2::splat(16.0),
+                );
+                let hovered = f.hover.is_some_and(|pos| mark.contains(pos));
+                let broken = match &row.target {
+                    processcraft_core::queries::DrillTarget::Broken { reason } => Some(reason),
+                    _ => None,
+                };
+                let color = if broken.is_some() {
+                    f.palette.warning
+                } else {
+                    f.accent
+                };
+                let (fill, ink) = if hovered {
+                    (color, f.palette.base)
+                } else {
+                    (f.palette.base, color)
+                };
+                f.painter.rect_filled(mark, 3.0, fill);
+                f.painter.rect_stroke(
+                    mark,
+                    3.0,
+                    egui::Stroke::new(1.0, color),
+                    egui::StrokeKind::Inside,
+                );
+                paint_open_icon(&f.painter, mark.center(), egui::Stroke::new(1.5, ink));
+                if hovered {
+                    f.response.clone().on_hover_text_at_pointer(
+                        broken.map_or("Open linked model (Enter)", String::as_str),
+                    );
+                }
+                if clicked.is_some_and(|pos| mark.contains(pos)) {
+                    open = Some(row.key.clone());
+                }
+            }
+        }
+        if let Some(key) = &open {
+            self.drill(key);
+        }
+        open.is_some()
     }
     fn click_to_connect(&mut self, f: &CanvasFrame<'_>) -> bool {
         let CanvasFrame {
@@ -1007,6 +1078,16 @@ impl ProcessCraft {
         } = *sel;
         let diagram_id = diagram.id.selector();
         let alt = ctx.input(|i| i.modifiers.alt);
+        // Ctrl+double-click opens what the element leads to; a plain one edits its label.
+        if response.double_clicked() && ctx.input(|i| i.modifiers.command) {
+            if let Some(pos) = response.interact_pointer_pos()
+                && let (x, y) = to_model(rect, camera, zoom, pos)
+                && let Some(hit) = self.hit_at(x, y, zoom, alt)
+            {
+                self.drill(&hit.key);
+            }
+            return;
+        }
         // Double-click on a bendpoint removes it (bpmn-js).
         let bend = (response.double_clicked())
             .then(|| response.interact_pointer_pos())

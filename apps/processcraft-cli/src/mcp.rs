@@ -239,6 +239,18 @@ enum Query {
         offset: usize,
         limit: usize,
     },
+    /// Process maps with their bands, items and targets.
+    Maps {
+        offset: usize,
+        limit: usize,
+    },
+    /// Where the elements of a model, or the items of a process map, lead.
+    DrillTargets {
+        /// Document or process map ID.
+        document_id: processcraft_core::ids::DocumentId,
+        offset: usize,
+        limit: usize,
+    },
     /// The stored conventions profile, or null.
     Conventions {},
     Dictionary {
@@ -697,6 +709,27 @@ fn tool_query(state: &State, args: Value) -> Result<QueryReply, ErrorData> {
                 .ok_or_else(|| ErrorData::invalid_params("process not found", None))?
                 .into_iter()
                 .map(processcraft_core::queries::activity_row)
+                .collect(),
+            offset,
+            limit,
+        ),
+        Query::Maps { offset, limit } => (
+            processcraft_core::queries::process_maps(&snapshot.project, "")
+                .into_iter()
+                .map(|map| json!(map))
+                .collect(),
+            offset,
+            limit,
+        ),
+        Query::DrillTargets {
+            document_id,
+            offset,
+            limit,
+        } => (
+            processcraft_core::queries::drill_targets(&snapshot.project, document_id)
+                .ok_or_else(|| ErrorData::invalid_params("document not found", None))?
+                .into_iter()
+                .map(|row| json!(row))
                 .collect(),
             offset,
             limit,

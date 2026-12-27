@@ -2,7 +2,7 @@
 
 # Reference: batch commands
 
-The 167 commands a batch can contain. The canvas, the CLI (`run --batch`) and the MCP `apply` tool all accept exactly these. Each is a JSON object whose `type` is the command name; parameter names are `snake_case`. Required parameters are in bold.
+The 171 commands a batch can contain. The canvas, the CLI (`run --batch`) and the MCP `apply` tool all accept exactly these. Each is a JSON object whose `type` is the command name; parameter names are `snake_case`. Required parameters are in bold.
 
 The full JSON Schema of the request protocol is [commands.json](commands.json), the output of `processcraft-cli commands --json`. [Batches and the command pipeline](../developers/batches.md) explains how they are applied.
 
@@ -44,6 +44,7 @@ The full JSON Schema of the request protocol is [commands.json](commands.json), 
 | `createParticipant` | Create participant | **`document_id`** (DocumentId), **`participant`** (Participant) |
 | `createPool` | Create a pool, wrapping a process diagram's content | **`document_id`** (DocumentId), **`diagram_id`** (ElementSelector), **`name`** (string or null), **`center`** (Point or null) |
 | `createProcess` | Create process | **`document_id`** (DocumentId), **`process`** (Process) |
+| `createProcessMap` | Create process map | **`map`** (ProcessMap) |
 | `createShape` | Create shape | **`document_id`** (DocumentId), **`diagram_id`** (ElementSelector), **`shape`** (Shape) |
 | `delete` | Delete element with its connected flows | **`document_id`** (DocumentId), **`element_id`** (ElementSelector) |
 | `deleteAttributeDefinition` | Delete attribute definition | **`definition_id`** (AttributeDefinitionId), **`resolution`** (AttributeDeleteResolution) |
@@ -65,6 +66,7 @@ The full JSON Schema of the request protocol is [commands.json](commands.json), 
 | `deleteDocument` | Delete document | **`document_id`** (DocumentId) |
 | `deleteFolder` | Delete folder | **`folder_id`** (XmlId) |
 | `deleteGroup` | Delete group | **`document_id`** (DocumentId), **`scope_id`** (ElementSelector), **`group_id`** (ElementSelector) |
+| `deleteProcessMap` | Delete process map | **`map_id`** (DocumentId) |
 | `deleteShape` | Delete shape representation | **`document_id`** (DocumentId), **`diagram_id`** (ElementSelector), **`shape_id`** (ElementSelector) |
 | `distribute` | Distribute shapes evenly | **`document_id`** (DocumentId), **`diagram_id`** (ElementSelector), **`shape_ids`** (ElementSelector[]), **`distribution`** (Distribution) |
 | `documentProperties` | Document properties | **`document_id`** (DocumentId), **`name`** (string), **`folder`** (XmlId or null) |
@@ -135,6 +137,7 @@ The full JSON Schema of the request protocol is [commands.json](commands.json), 
 | `setLaneSetId` | Set lane set ID | **`document_id`** (DocumentId), **`scope_id`** (ElementSelector), **`lane_set_id`** (XmlId or null) |
 | `setLaneSetName` | Set lane set name | **`document_id`** (DocumentId), **`scope_id`** (ElementSelector), **`lane_set_name`** (string or null) |
 | `setMessageFlowReference` | Set message flow reference | **`document_id`** (DocumentId), **`flow_id`** (ElementSelector), **`message_ref`** (ModelReference or null) |
+| `setNavigationLink` | Link a call activity or collapsed subprocess to the model that details it | **`source`** (ElementKey), **`target`** (DocumentId or null), **`label`** (string) |
 | `setNodeDetails` | Set node details | **`document_id`** (DocumentId), **`element_id`** (ElementSelector), **`details`** (NodeDetails or null) |
 | `setNodeFlowMetadata` | Set node flow metadata | **`document_id`** (DocumentId), **`element_id`** (ElementSelector), **`metadata`** (FlowElementMetadata or null) |
 | `setNodeIoSpecification` | Set activity input/output | **`document_id`** (DocumentId), **`element_id`** (ElementSelector), **`io_specification`** (IoSpecification or null) |
@@ -146,6 +149,7 @@ The full JSON Schema of the request protocol is [commands.json](commands.json), 
 | `setProcessActivityMetadata` | Set process activity metadata | **`document_id`** (DocumentId), **`process_id`** (ElementSelector), **`metadata`** (ProcessActivityMetadata or null) |
 | `setProcessExecutable` | Set process executable attribute | **`document_id`** (DocumentId), **`process_id`** (ElementSelector), **`is_executable`** (bool or null) |
 | `setProcessIoSpecification` | Set process I/O specification | **`document_id`** (DocumentId), **`process_id`** (ElementSelector), **`io_specification`** (IoSpecification or null) |
+| `setProcessMap` | Replace process map | **`map`** (ProcessMap) |
 | `setReferenceCheckpoint` | Set reference checkpoint | **`id`** (CheckpointId or null) |
 | `setRootEventDefinitions` | Set reusable event definitions | **`document_id`** (DocumentId), **`definitions`** (EventDefinition[]) |
 | `setScopeDataAssociations` | Set scope data associations | **`document_id`** (DocumentId), **`scope_id`** (ElementSelector), **`data_associations`** (DataAssociation[]) |

@@ -78,6 +78,13 @@ Adding a mutation means touching, in `crates/processcraft-core/src/commands/`: t
 - **Native format** stays schema 3. Files that use these features declare the required capabilities `analyst-attributes-v1` and `modeling-conventions-v1` (written only when used; older readers refuse them). **BPMN interchange** carries attribute values in a trailing `pc:attributes` extension element, namespace `urn:processcraft:attributes:1`; dictionary references are native-only and do not round-trip.
 - GUI: `apps/processcraft/src/app/{attributes,conventions,analyst_views}.rs`; panels build mutations and submit them through the `Controller` like every other panel. MCP prompt pack: `docs/prompts/` (checked by `cargo test -p processcraft-cli --test prompt_pack`). Evidence, limits and the M5.6 qualification: `docs/implementation/m5-evidence.md`; repeatable CLI workflow: `scripts/m5_cli_workflow.py`; timings: `M5_PROBE=1 cargo run --release -p processcraft-cli --example workbench_qualify -- --out DIR`.
 
+### Process maps and drill-down (M6.2)
+
+- `process_map.rs` holds `ProcessMap` (bands of nested items, no stored geometry); `ProjectData.maps` and `FrozenProject` store it. A map shares the `DocumentId` space with models. Whole-value mutations `CreateProcessMap`, `SetProcessMap`, `DeleteProcessMap`; a target that is gone is kept and reported as `brokenMapTarget`. Files with a map declare `process-map-v1`.
+- What an element opens is decided only by `queries::drill_target` (`queries/navigation.rs`): navigation link, then called element, then own diagram. GUI, CLI and MCP all read it.
+- `processcraft-render/src/map.rs` lays the map out and draws it for the app, exports and handbook.
+- GUI: `app/navigation.rs` (drill, trail, links, delete confirmation; the trail is view state) and `app/process_map.rs` (`View::Map`: raster plus outline editor).
+
 ### Safety and platform constraints
 
 - `unsafe_code = "forbid"` workspace-wide. `processcraft-io` relaxes this to `deny`, and only `save` (Windows), `recovery::private`, and `windows_pipe` may override it for reviewed OS adapters.

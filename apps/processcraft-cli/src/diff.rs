@@ -118,6 +118,7 @@ fn summary(old: &ProjectData, new: &ProjectData, c: &CheckpointComparison) -> St
         (c.resources_changed, "resources"),
         (c.comments_changed, "comments"),
         (c.links_changed, "navigation links"),
+        (c.maps_changed, "process maps"),
     ];
     let changed: Vec<_> = project_changes
         .iter()

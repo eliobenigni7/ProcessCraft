@@ -28,6 +28,7 @@ Acme.processcraft
   written only when the project uses them: `analyst-attributes-v1` for attribute definitions and
   values and `modeling-conventions-v1` for a stored conventions profile. Profiles using at least one
   RACI check in the live project or a checkpoint also require `raci-conventions-v1` (0.3 or later).
+  A process map in either place requires `process-map-v1` (0.3.1 or later).
   Older readers refuse files that require unfamiliar capabilities.
 - A reader never parses what it recognises and saves over the rest.
 

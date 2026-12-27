@@ -14,6 +14,9 @@ enum Action {
     Dashboard,
     Navigate(View),
     Table(bool),
+    Open,
+    Back,
+    NewMap,
     Template(usize),
     Panel(BottomTab),
     BottomPanel,
@@ -80,7 +83,14 @@ fn commands(app: &ProcessCraft) -> Vec<Command> {
     if snap.redo_count > 0 {
         add("Redo", "Ctrl+Y", Redo);
     }
+    if app.drill_source().is_some() {
+        add("Open linked model", "Enter", Open);
+    }
+    if app.can_go_back() {
+        add("Back to the previous model", "Alt+Left", Back);
+    }
     add("New model", "", NewModel);
+    add("New process map", "", NewMap);
     for (index, template) in templates::TEMPLATES.iter().enumerate() {
         add(
             &format!("New from template · {}", template.title),
@@ -180,6 +190,13 @@ impl ProcessCraft {
                     });
                 }
             }
+            Action::Open => {
+                if let Some(key) = self.drill_source() {
+                    self.drill(&key);
+                }
+            }
+            Action::Back => self.go_back(),
+            Action::NewMap => self.new_map(),
             Action::Panel(tab) => self.reveal_panel(tab),
             Action::BottomPanel => self.toggle_bottom_panel(),
             Action::Focus => self.toggle_focus_mode(),

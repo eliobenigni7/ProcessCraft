@@ -184,6 +184,16 @@ enum Query {
         limit: usize,
     },
     Conventions {},
+    Maps {
+        offset: usize,
+        limit: usize,
+    },
+    DrillTargets {
+        #[serde(alias = "documentId", alias = "docId")]
+        document_id: processcraft_core::ids::DocumentId,
+        offset: usize,
+        limit: usize,
+    },
     Dictionary {
         offset: usize,
         limit: usize,
@@ -844,6 +854,25 @@ impl Attachment {
                     Query::Documents { offset, limit } => {
                         (queries::document_overview(&snapshot.project), offset, limit)
                     }
+                    Query::Maps { offset, limit } => (
+                        queries::process_maps(&snapshot.project, "")
+                            .into_iter()
+                            .map(|map| json!(map))
+                            .collect(),
+                        offset,
+                        limit,
+                    ),
+                    Query::DrillTargets {
+                        document_id,
+                        offset,
+                        limit,
+                    } => {
+                        let Some(rows) = queries::drill_targets(&snapshot.project, document_id)
+                        else {
+                            return json!({"ok":false,"error":"document not found"});
+                        };
+                        (rows.iter().map(|row| json!(row)).collect(), offset, limit)
+                    }
                     Query::Conventions {} => {
                         return json!({"conventions":snapshot.project.conventions});
                     }
@@ -1184,6 +1213,51 @@ fn prepare_export(
         });
         return Ok((result.bytes, report));
     }
+    let appearance = if args.dark {
+        Appearance::Dark
+    } else {
+        Appearance::Light
+    };
+    let options = ExportOptions {
+        format: if matches!(args.format, ExportKind::Svg) {
+            ExportFormat::Svg
+        } else if matches!(args.format, ExportKind::Pdf) {
+            ExportFormat::Pdf
+        } else {
+            ExportFormat::Png
+        },
+        appearance,
+        scale: args.scale.unwrap_or(1.0),
+        acknowledge_diagnostics: args.acknowledge_diagnostics,
+    };
+    let blocked = |e: processcraft_render::RenderError| json!({"ok":false,"status":"exportBlocked","error":e.to_string()});
+    let report = |output: processcraft_render::ExportedDiagram| {
+        (
+            output.bytes,
+            json!({
+                "origin": output.origin,
+                "logicalSize": output.logical_size,
+                "pixelSize": output.pixel_size,
+                "diagnostics": output.diagnostics,
+            }),
+        )
+    };
+    let mut fonts = TextEngine::new();
+    if let Some(map) = project.maps.iter().find(|m| m.id == args.document_id) {
+        if args.overlay_attribute.is_some() {
+            return Err(
+                json!({"ok":false,"status":"overlayBlocked","error":"a process map has no attributes to overlay"}),
+            );
+        }
+        // A map drawing loses nothing; only the PDF text notice is reported.
+        let options = ExportOptions {
+            acknowledge_diagnostics: true,
+            ..options
+        };
+        return processcraft_render::export_map(map, options, &mut fonts, "Noto Sans")
+            .map(report)
+            .map_err(blocked);
+    }
     let document = project
         .documents
         .iter()
@@ -1193,11 +1267,6 @@ fn prepare_export(
         .diagram_id
         .as_ref()
         .ok_or_else(|| json!({"ok":false,"status":"diagramRequired"}))?;
-    let appearance = if args.dark {
-        Appearance::Dark
-    } else {
-        Appearance::Light
-    };
     let overlay = args
         .overlay_attribute
         .map(|definition| {
@@ -1210,7 +1279,6 @@ fn prepare_export(
         })
         .transpose()
         .map_err(|e| json!({"ok":false,"status":"overlayBlocked","error":e}))?;
-    let mut fonts = TextEngine::new();
     let diagnostics = processcraft_render::preflight_diagram(
         document,
         diagram,
@@ -1218,7 +1286,7 @@ fn prepare_export(
         &mut fonts,
         "Noto Sans",
     )
-    .map_err(|e| json!({"ok":false,"status":"exportBlocked","error":e.to_string()}))?;
+    .map_err(blocked)?;
     if !args.acknowledge_diagnostics && !diagnostics.is_empty() {
         return Err(
             json!({"ok":false,"status":"acknowledgementRequired","diagnostics":diagnostics}),
@@ -1227,32 +1295,13 @@ fn prepare_export(
     let output = processcraft_render::export_diagram_with_overlay(
         document,
         diagram,
-        ExportOptions {
-            format: if matches!(args.format, ExportKind::Svg) {
-                ExportFormat::Svg
-            } else if matches!(args.format, ExportKind::Pdf) {
-                ExportFormat::Pdf
-            } else {
-                ExportFormat::Png
-            },
-            appearance,
-            scale: args.scale.unwrap_or(1.0),
-            acknowledge_diagnostics: args.acknowledge_diagnostics,
-        },
+        options,
         &mut fonts,
         "Noto Sans",
         overlay.as_ref(),
     )
-    .map_err(|e| json!({"ok":false,"status":"exportBlocked","error":e.to_string()}))?;
-    Ok((
-        output.bytes,
-        json!({
-            "origin": output.origin,
-            "logicalSize": output.logical_size,
-            "pixelSize": output.pixel_size,
-            "diagnostics": output.diagnostics,
-        }),
-    ))
+    .map_err(blocked)?;
+    Ok(report(output))
 }
 #[cfg(test)]
 mod effect_tests {

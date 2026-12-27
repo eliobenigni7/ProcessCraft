@@ -2703,6 +2703,64 @@
    "serde_tag": "setConventionsProfile"
   },
   {
+   "id": "setNavigationLink",
+   "label": "Link a call activity or collapsed subprocess to the model that details it",
+   "params": [
+    {
+     "name": "source",
+     "required": true,
+     "value_type": "ElementKey"
+    },
+    {
+     "name": "target",
+     "required": true,
+     "value_type": "DocumentId|null"
+    },
+    {
+     "name": "label",
+     "required": true,
+     "value_type": "string"
+    }
+   ],
+   "serde_tag": "setNavigationLink"
+  },
+  {
+   "id": "createProcessMap",
+   "label": "Create process map",
+   "params": [
+    {
+     "name": "map",
+     "required": true,
+     "value_type": "ProcessMap"
+    }
+   ],
+   "serde_tag": "createProcessMap"
+  },
+  {
+   "id": "setProcessMap",
+   "label": "Replace process map",
+   "params": [
+    {
+     "name": "map",
+     "required": true,
+     "value_type": "ProcessMap"
+    }
+   ],
+   "serde_tag": "setProcessMap"
+  },
+  {
+   "id": "deleteProcessMap",
+   "label": "Delete process map",
+   "params": [
+    {
+     "name": "map_id",
+     "required": true,
+     "value_type": "DocumentId"
+    }
+   ],
+   "serde_tag": "deleteProcessMap"
+  },
+  {
    "id": "batch",
    "label": "Apply batch",
    "params": [
@@ -4197,6 +4255,14 @@
     "enum": [
      "x",
      "y"
+    ],
+    "type": "string"
+   },
+   "BandKind": {
+    "enum": [
+     "Management",
+     "Core",
+     "Support"
     ],
     "type": "string"
    },
@@ -9511,6 +9577,93 @@
      }
     ]
    },
+   "MapBand": {
+    "additionalProperties": false,
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/$defs/MapItem"
+      },
+      "type": "array"
+     },
+     "kind": {
+      "$ref": "#/$defs/BandKind"
+     }
+    },
+    "required": [
+     "kind",
+     "items"
+    ],
+    "type": "object"
+   },
+   "MapItem": {
+    "additionalProperties": false,
+    "properties": {
+     "children": {
+      "default": [],
+      "items": {
+       "$ref": "#/$defs/MapItem"
+      },
+      "type": "array"
+     },
+     "description": {
+      "default": "",
+      "type": "string"
+     },
+     "id": {
+      "$ref": "#/$defs/XmlId",
+      "description": "Unique within its map."
+     },
+     "name": {
+      "type": "string"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/MapTarget"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "What the item opens. A target deleted later stays here and is reported as a problem."
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "type": "object"
+   },
+   "MapTarget": {
+    "oneOf": [
+     {
+      "additionalProperties": false,
+      "properties": {
+       "Document": {
+        "$ref": "#/$defs/DocumentId"
+       }
+      },
+      "required": [
+       "Document"
+      ],
+      "type": "object"
+     },
+     {
+      "additionalProperties": false,
+      "properties": {
+       "Map": {
+        "$ref": "#/$defs/DocumentId"
+       }
+      },
+      "required": [
+       "Map"
+      ],
+      "type": "object"
+     }
+    ]
+   },
    "MessageFlowAssociation": {
     "additionalProperties": false,
     "properties": {
@@ -13012,6 +13165,91 @@
      },
      {
       "additionalProperties": false,
+      "description": "Link a call activity or a collapsed subprocess to the model that details it; `None`\nremoves the link. An element has at most one link.",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "source": {
+        "$ref": "#/$defs/ElementKey"
+       },
+       "target": {
+        "anyOf": [
+         {
+          "$ref": "#/$defs/DocumentId"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "type": {
+        "const": "setNavigationLink",
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "source",
+       "label"
+      ],
+      "type": "object"
+     },
+     {
+      "additionalProperties": false,
+      "properties": {
+       "map": {
+        "$ref": "#/$defs/ProcessMap"
+       },
+       "type": {
+        "const": "createProcessMap",
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "map"
+      ],
+      "type": "object"
+     },
+     {
+      "additionalProperties": false,
+      "description": "Whole-value replacement of the map with the same ID.",
+      "properties": {
+       "map": {
+        "$ref": "#/$defs/ProcessMap"
+       },
+       "type": {
+        "const": "setProcessMap",
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "map"
+      ],
+      "type": "object"
+     },
+     {
+      "additionalProperties": false,
+      "description": "Items of other maps that pointed at this map stay and are reported as problems.",
+      "properties": {
+       "map_id": {
+        "$ref": "#/$defs/DocumentId"
+       },
+       "type": {
+        "const": "deleteProcessMap",
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "map_id"
+      ],
+      "type": "object"
+     },
+     {
+      "additionalProperties": false,
       "properties": {
        "document": {
         "$ref": "#/$defs/BpmnDocument"
@@ -15134,6 +15372,42 @@
      "properties",
      "resource_roles",
      "correlation_subscriptions"
+    ],
+    "type": "object"
+   },
+   "ProcessMap": {
+    "additionalProperties": false,
+    "properties": {
+     "bands": {
+      "description": "At most one band per kind.",
+      "items": {
+       "$ref": "#/$defs/MapBand"
+      },
+      "type": "array"
+     },
+     "folder": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/XmlId"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null
+     },
+     "id": {
+      "$ref": "#/$defs/DocumentId",
+      "description": "Shares the ID space of the models: a map and a model never have the same ID."
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "bands"
     ],
     "type": "object"
    },

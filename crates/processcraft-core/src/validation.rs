@@ -614,6 +614,7 @@ pub enum DiagnosticSeverity {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Diagnostic {
+    /// The model, or the process map for `brokenMapTarget`.
     pub document_id: DocumentId,
     pub element_id: Option<ElementSelector>,
     pub severity: DiagnosticSeverity,
@@ -1267,6 +1268,9 @@ impl ProjectData {
                             "Call activity has no callable target (editing advisory); BPMN 2.0.2 §10.3.6, Table 10.23.",
                         );
                     }
+                    if let Some(reason) = crate::queries::unresolved_call(self, doc, node) {
+                        emit(node.id.selector(), "unresolvedCalledElement", &reason);
+                    }
                     if let Some(crate::bpmn_model::LoopCharacteristics::MultiInstance {
                         id,
                         cardinality,
@@ -1800,6 +1804,19 @@ impl ProjectData {
                         "missingEnd",
                         "Process has no explicit end event (editing advisory).",
                     );
+                }
+            }
+        }
+        for map in &self.maps {
+            for row in crate::queries::drill_targets(self, map.id).unwrap_or_default() {
+                if let crate::queries::DrillTarget::Broken { reason } = row.target {
+                    results.push(Diagnostic {
+                        document_id: map.id,
+                        element_id: Some(row.key.xml_id),
+                        severity: DiagnosticSeverity::Warning,
+                        code: "brokenMapTarget",
+                        message: format!("\"{}\": {reason}", row.name),
+                    });
                 }
             }
         }

@@ -10,6 +10,7 @@ with author names, contact details and attribute values. Generate a new copy aft
 
 ## Reading the handbook
 
+- [Process maps](process-map.md) come first. Select an item that opens a model to jump to it.
 - Choose a document in the contents. Select an activity on its diagram to jump to the details.
   **Back to document** returns to the diagrams.
 - Read activities grouped by process and subprocess. Activity entries follow model order.

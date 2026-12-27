@@ -48,12 +48,12 @@ pub enum Command {
     ExportImage {
         /// Input .processcraft project.
         input: PathBuf,
-        /// Document ID (listed by `info`).
+        /// Document ID (listed by `info`) or process map ID (listed by `query maps`).
         #[arg(long)]
         document_id: String,
-        /// Diagram ID within the document (listed by `info`).
+        /// Diagram ID within the document (listed by `info`); not used for a process map.
         #[arg(long)]
-        diagram_id: String,
+        diagram_id: Option<String>,
         /// Image format.
         #[arg(long, value_enum)]
         format: ImageFormat,
@@ -382,6 +382,14 @@ pub enum Query {
     },
     /// Diagnostics of the stored conventions profile (built-in checks when none is stored).
     Diagnostics,
+    /// Process maps with their bands, items and targets.
+    Maps,
+    /// Where the elements of a model, or the items of a process map, lead: linked models, called
+    /// processes, subprocess diagrams and targets that are missing.
+    DrillTargets {
+        /// Document or process map ID.
+        document_id: String,
+    },
     /// Read custom attribute definitions and per-element values of one document.
     Attributes {
         document_id: String,

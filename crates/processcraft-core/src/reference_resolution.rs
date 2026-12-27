@@ -12,6 +12,16 @@ pub enum ReferenceResolution {
     External,
     NamespaceUnknown,
 }
+/// Declared target namespace, or the one ProcessCraft writes for a model it created itself.
+pub fn target_namespace(document: &BpmnDocument) -> Option<&str> {
+    match &document.definitions {
+        Some(definitions) => Some(&definitions.target_namespace),
+        None => document
+            .provenance
+            .is_none()
+            .then_some(GENERATED_TARGET_NAMESPACE),
+    }
+}
 /// Build once for multiple lookups; caller checks the resolved element's kind and scope.
 pub struct ReferenceIndex {
     selectors: HashSet<ElementSelector>,
@@ -27,16 +37,7 @@ impl ReferenceIndex {
                 .iter()
                 .filter_map(|id| id.xml_id().map(|xml| (xml.clone(), id.selector())))
                 .collect(),
-            namespace: document
-                .definitions
-                .as_ref()
-                .map(|d| d.target_namespace.clone())
-                .or_else(|| {
-                    document
-                        .provenance
-                        .is_none()
-                        .then(|| GENERATED_TARGET_NAMESPACE.to_owned())
-                }),
+            namespace: target_namespace(document).map(str::to_owned),
         }
     }
     pub fn resolve(&self, reference: &ModelReference) -> ReferenceResolution {

@@ -93,6 +93,8 @@ shapes come last).
 | `table` | `document_id`, `process_id` | one row per activity: `key`, `name`, `lane`, `role`, `systems`, `documents`, `attributes`, `outgoing` |
 | `raci` | `document_id`, `process_id` | one row per activity, plus a top-level `columns`; see "RACI" |
 | `attributes` | `document_id` | top-level `definitions`; `items` only for elements that already have a value |
+| `maps` | none | the process maps: `{id, name, folder, bands: [{kind, items: [...]}]}`; an item has `id`, `name`, `description`, `target` and nested `children` |
+| `drillTargets` | `document_id` | what the elements of a model, or the items of a map, open: `key`, `name`, `target` (`document`, `process`, `diagram`, `map`, or `broken` with a `reason`) |
 | `usages` | `entry_id` | where one dictionary entry is used |
 
 Others exist (`events`, `data`, `catalog`, `identities`, `diagrams`, `comments`, `checkpoints`,

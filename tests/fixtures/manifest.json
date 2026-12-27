@@ -132,6 +132,14 @@
       "semantic_di_checks": "Columns: dictionary entries by name, then literals; cells R,A,C,I in that order"
     },
     {
+      "path": "commands/landscape.json",
+      "sha256": "e6e45c5b177f353dcdfaeca9ab49c2ed1fc1ab6842d3ac4ebc291a1742ac1d67",
+      "provenance": "Synthetic ProcessCraft M6.2 process map and drill-down batch authored 2026-12-27: a map, a model with a called process, a linked model and a collapsed subprocess with its own diagram",
+      "license": "CC0-1.0",
+      "expected_mode": "native editable project",
+      "semantic_di_checks": "Every resolution case except a missing target: navigation link, called element, subprocess diagram, map item, and one external called element that stays opaque"
+    },
+    {
       "path": "conventions/pass.json",
       "sha256": "ba1dbe158f5318235e8e3b530fef21da203993d268c2f073630159b9ed664403",
       "provenance": "Synthetic ProcessCraft M5.2 modeling-conventions batch authored 2026-11-13; satisfies all eight convention rules (warning severity)",

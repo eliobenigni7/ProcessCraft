@@ -38,6 +38,7 @@ resize handle, sets the height of a task, sub-process or annotation to fit its t
 | Find, space tool | `Ctrl+F`, `S` |
 | Undo, redo | `Ctrl+Z`, `Ctrl+Y` |
 | Save, open, new | `Ctrl+S`, `Ctrl+O`, `Ctrl+N` |
+| Open a [linked model](process-map.md), return | `Enter` or `Ctrl`+double-click, `Alt+Left` |
 | Focus mode, bottom panel | `Ctrl+.`, `Ctrl+J` |
 
 ## Pools, lanes and sub-processes

@@ -9,6 +9,16 @@ versions; such changes are listed here.
 
 ### Added
 
+- Process maps: a landscape of management, core and support processes whose items open models or other
+  maps. Edited as an outline, drawn automatically, exported as SVG, PNG or PDF and placed first in
+  the handbook. Files with a map declare `process-map-v1`; older versions refuse to open them.
+- Drill-down: call activities, collapsed sub-processes and map items open what they lead to with a
+  click on their arrow, `Enter` or `Ctrl`+double-click; `Alt+Left` and a trail in the header return.
+  **Link to process…** in the inspector links a model.
+- **Delete model…** in the Library, which first lists the elements that lead to the model.
+- Problems `unresolvedCalledElement` and `brokenMapTarget`; commands `setNavigationLink`,
+  `createProcessMap`, `setProcessMap` and `deleteProcessMap`; queries `maps` and `drill-targets`
+  (MCP `drillTargets`). `export-image` takes a map ID without `--diagram-id`.
 - `processcraft-cli diff <BEFORE> <AFTER>` compares two projects, two BPMN files or one of each
   element by element, as text or `--json`; `--exit-code` returns 3 when they differ. It works as a
   `git difftool`.
@@ -21,6 +31,7 @@ versions; such changes are listed here.
 
 ### Fixed
 
+- A collapsed sub-process with its own diagram could not be deleted.
 - BPMN export refused larger models, for example 320 tasks with a diagram or 150 tasks with five
   attribute values each, and BPMN import opened files of that size as read-only preserved source.
   The exporter repeated namespace declarations until the file exceeded the reader's own limit; it

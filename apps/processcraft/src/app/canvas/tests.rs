@@ -436,7 +436,7 @@ fn on_screen(app: &ProcessCraft, id: &ElementSelector, action: PadAction) -> (Re
         app.zoom,
         &shape.bounds,
     );
-    let entry = context_pad(document, id, screen, app.canvas.rect.unwrap())
+    let entry = context_pad(document, id, screen, app.canvas.rect.unwrap(), false)
         .into_iter()
         .find(|(a, _)| *a == action)
         .unwrap();
@@ -832,7 +832,13 @@ fn context_pad_append_creates_a_connected_task_and_selects_it() {
     app.add(NodeKind::EndEvent);
     let end = app.selected.clone().unwrap();
     let snap = app.ctl.session.snapshot();
-    let pad = context_pad(&snap.project.documents[0], &end, screen, Rect::EVERYTHING);
+    let pad = context_pad(
+        &snap.project.documents[0],
+        &end,
+        screen,
+        Rect::EVERYTHING,
+        false,
+    );
     assert!(
         pad.iter()
             .all(|(a, _)| !matches!(a, PadAction::Append(k) if *k != NodeKind::TextAnnotation))
@@ -913,9 +919,15 @@ fn r_opens_the_replace_menu_and_enter_turns_a_task_into_a_user_task() {
     let snap = app.ctl.session.snapshot();
     let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(100.0, 80.0));
     assert!(
-        context_pad(&snap.project.documents[0], &task, screen, Rect::EVERYTHING)
-            .iter()
-            .any(|(a, _)| *a == PadAction::Replace)
+        context_pad(
+            &snap.project.documents[0],
+            &task,
+            screen,
+            Rect::EVERYTHING,
+            false
+        )
+        .iter()
+        .any(|(a, _)| *a == PadAction::Replace)
     );
     frame(&mut app, vec![key(egui::Key::R)]);
     assert!(app.canvas.replace.is_some());
@@ -1306,4 +1318,62 @@ fn pasted_bpmn_xml_is_offered_as_a_new_model() {
         matches!(result, Some(crate::effects::ResultValue::Import { .. })),
         "import did not prepare"
     );
+}
+
+#[test]
+fn ctrl_double_click_and_the_mark_open_a_subprocess_and_a_plain_double_click_edits_its_name() {
+    let mut app = super::super::navigation::tests::landscape();
+    app.doc = 1;
+    app.select(None);
+    let pack: ElementSelector = "pack".parse().unwrap();
+    let click = |pos: Pos2, modifiers: egui::Modifiers| {
+        [true, false].map(|pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers,
+        })
+    };
+    let ctrl = egui::Modifiers {
+        ctrl: true,
+        command: true,
+        ..Default::default()
+    };
+    let shape = |app: &ProcessCraft| {
+        let snap = app.ctl.session.snapshot();
+        let diagram = &snap.project.documents[1].diagrams[0];
+        let shape = diagram.shapes.iter().find(|s| s.element == pack).unwrap();
+        to_screen(
+            app.canvas.rect.unwrap(),
+            app.camera,
+            app.zoom,
+            &shape.bounds,
+        )
+    };
+    let main = |app: &ProcessCraft| {
+        let snap = app.ctl.session.snapshot();
+        let document = &snap.project.documents[1];
+        app.current_diagram(document).unwrap().id == document.diagrams[0].id
+    };
+    for (modifiers, opens) in [(egui::Modifiers::NONE, false), (ctrl, true)] {
+        let mut run = canvas_runner(&mut app);
+        let center = shape(&app).center();
+        run(&mut app, vec![egui::Event::PointerMoved(center)]);
+        run(&mut app, vec![egui::Event::ModifiersChanged(modifiers)]);
+        for _ in 0..2 {
+            run(&mut app, click(center, modifiers).into());
+        }
+        assert_eq!(app.canvas.label_edit.is_some(), !opens, "{}", app.ctl.error);
+        assert_eq!(main(&app), !opens);
+        app.canvas.label_edit = None;
+    }
+    app.go_back();
+    assert!(main(&app));
+    // The mark sits in the lower right corner of the shape.
+    app.select(None);
+    let mut run = canvas_runner(&mut app);
+    let mark = shape(&app).right_bottom() - Vec2::splat(14.0);
+    run(&mut app, vec![egui::Event::PointerMoved(mark)]);
+    run(&mut app, click(mark, egui::Modifiers::NONE).into());
+    assert!(!main(&app), "{}", app.ctl.error);
 }

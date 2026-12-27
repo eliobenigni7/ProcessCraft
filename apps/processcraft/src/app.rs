@@ -36,6 +36,8 @@ enum View {
     Dictionary,
     /// Activity table: another way of looking at the open model.
     Table,
+    /// The open process map.
+    Map,
 }
 
 fn recovery_age(ms: u64) -> String {
@@ -221,6 +223,8 @@ pub struct ProcessCraft {
     review: review::State,
     collaboration: collaboration::State,
     shell: shell::ShellState,
+    navigation: navigation::State,
+    map: process_map::State,
     doc: usize,
     process_id: Option<ElementSelector>,
     diagram_id: Option<ElementSelector>,
@@ -346,6 +350,8 @@ impl Default for ProcessCraft {
             review: review::State::default(),
             collaboration: collaboration::State::default(),
             shell: shell::ShellState::default(),
+            navigation: Default::default(),
+            map: Default::default(),
             doc: 0,
             process_id: None,
             diagram_id: None,
@@ -927,6 +933,9 @@ impl ProcessCraft {
         self.commit_typed_drafts() && self.commit_attribute_drafts() && self.commit_draft()
     }
     fn commit_draft(&mut self) -> bool {
+        if !self.commit_map_draft() {
+            return false;
+        }
         if self.drafts.event_draft.is_some() || self.drafts.event_catalog_draft.is_some() {
             self.ctl.error = "Apply or cancel the event draft first.".into();
             return false;
@@ -1401,6 +1410,7 @@ impl ProcessCraft {
             || self.drafts.any()
             || self.review.has_draft()
             || self.draft_dirty
+            || self.has_map_draft()
             || self.dictionary_draft_changed(&self.ctl.session.snapshot().project)
     }
     fn transition_blocked(&self) -> bool {
@@ -1457,6 +1467,7 @@ impl ProcessCraft {
     fn discard_property_drafts(&mut self) {
         self.attributes.reset();
         self.drafts.clear();
+        self.discard_map_state();
         self.definitions_dirty = false;
         self.docs_dirty = false;
         self.draft_dirty = false;
@@ -2129,6 +2140,7 @@ fn modal<R>(
 }
 impl ProcessCraft {
     fn dialogs_ui(&mut self, ctx: &egui::Context) {
+        self.delete_model_ui(ctx);
         if let Some(lost) = &self.export_lost {
             let details = format!(
                 "Target: {} Â· session: {} Â· operation: {} Â· SHA-256: {} Â· {} bytes",
@@ -2599,6 +2611,7 @@ impl eframe::App for ProcessCraft {
             self.confirm = Some(PendingAction::Close);
         }
         if !self.command_palette_ui(&ctx) {
+            self.navigation_shortcuts(&ctx);
             self.canvas_shortcuts(&ctx);
             if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::S)) {
                 self.save(false);
@@ -2649,10 +2662,12 @@ mod graph_data;
 mod inspector;
 mod loop_advanced;
 mod mixed_body;
+mod navigation;
 mod overlays;
 mod participant_di;
 mod partners;
 mod process_activity;
+mod process_map;
 mod review;
 mod roles;
 mod shell;

@@ -1023,12 +1023,13 @@ impl ProcessCraft {
                     diff.changed_documents.len()
                 ));
                 ui.label(format!(
-                    "Dictionary: {} · conventions: {} · resources: {} · comments: {} · links: {} · project: {}",
+                    "Dictionary: {} · conventions: {} · resources: {} · comments: {} · links: {} · process maps: {} · project: {}",
                     diff.dictionary_changed,
                     diff.conventions_changed,
                     diff.resources_changed,
                     diff.comments_changed,
                     diff.links_changed,
+                    diff.maps_changed,
                     diff.project_properties_changed
                 ));
                 let semantic_property_count = diff

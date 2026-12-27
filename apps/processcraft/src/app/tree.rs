@@ -13,6 +13,7 @@ enum TreeId {
     Root,
     Folder(XmlId),
     Document(DocumentId),
+    Map(DocumentId),
 }
 
 #[derive(Clone, Debug)]
@@ -32,9 +33,11 @@ fn entries(project: &ProjectData, search: &str) -> Vec<Entry> {
             included.insert(folder.id.clone());
         }
     }
-    for doc in &project.documents {
-        if (query.is_empty() || doc.name.to_lowercase().contains(&query))
-            && let Some(id) = &doc.folder
+    let documents = project.documents.iter().map(|d| (&d.name, &d.folder));
+    let maps = project.maps.iter().map(|m| (&m.name, &m.folder));
+    for (name, folder) in documents.chain(maps) {
+        if (query.is_empty() || name.to_lowercase().contains(&query))
+            && let Some(id) = folder
         {
             included.insert(id.clone());
         }
@@ -73,10 +76,18 @@ fn entries(project: &ProjectData, search: &str) -> Vec<Entry> {
         }
     }
     let mut docs: HashMap<Option<XmlId>, Vec<_>> = HashMap::new();
-    for doc in &project.documents {
-        if query.is_empty() || doc.name.to_lowercase().contains(&query) {
-            let parent = doc.folder.clone().filter(|id| folders.contains_key(id));
-            docs.entry(parent).or_default().push(doc);
+    let maps = project
+        .maps
+        .iter()
+        .map(|m| (TreeId::Map(m.id), &m.name, &m.folder));
+    let documents = project
+        .documents
+        .iter()
+        .map(|d| (TreeId::Document(d.id), &d.name, &d.folder));
+    for (id, name, folder) in maps.chain(documents) {
+        if query.is_empty() || name.to_lowercase().contains(&query) {
+            let parent = folder.clone().filter(|id| folders.contains_key(id));
+            docs.entry(parent).or_default().push((id, name));
         }
     }
     enum Work {
@@ -100,8 +111,12 @@ fn entries(project: &ProjectData, search: &str) -> Vec<Entry> {
             }
             Work::Children(parent) => {
                 if let Some(items) = docs.get(&parent) {
-                    for doc in items {
-                        result.push(Entry::Leaf(TreeId::Document(doc.id), doc.name.clone()));
+                    for (id, name) in items {
+                        let label = match id {
+                            TreeId::Map(_) => format!("{name} · map"),
+                            _ => (*name).clone(),
+                        };
+                        result.push(Entry::Leaf(id.clone(), label));
                     }
                 }
                 if let Some(items) = children.get(&parent) {
@@ -130,6 +145,8 @@ impl ProcessCraft {
                 .documents
                 .get(self.doc)
                 .map(|d| TreeId::Document(d.id))
+        } else if self.view == View::Map {
+            self.map.open.map(TreeId::Map)
         } else if self.view == View::Library {
             Some(
                 self.folder_selected
@@ -346,6 +363,7 @@ impl ProcessCraft {
                         self.view = View::Library;
                     }
                 }
+                TreeId::Map(id) => self.open_map(id),
                 TreeId::Document(id) => {
                     if let Some(index) = snap.project.documents.iter().position(|d| d.id == id) {
                         self.doc = index;
@@ -363,6 +381,8 @@ impl ProcessCraft {
                 .documents
                 .get(self.doc)
                 .map(|d| TreeId::Document(d.id))
+        } else if self.view == View::Map {
+            self.map.open.map(TreeId::Map)
         } else if self.view == View::Library {
             Some(
                 self.folder_selected

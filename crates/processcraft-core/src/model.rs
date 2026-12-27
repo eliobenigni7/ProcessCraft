@@ -41,6 +41,8 @@ pub struct ProjectData {
     pub attribute_values: Vec<crate::attributes::AttributeAssignment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conventions: Option<crate::conventions::ConventionsProfile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub maps: Vec<Arc<crate::process_map::ProcessMap>>,
 }
 impl ProjectData {
     pub fn new(name: String) -> Self {
@@ -60,6 +62,7 @@ impl ProjectData {
             attribute_definitions: vec![],
             attribute_values: vec![],
             conventions: None,
+            maps: vec![],
         }
     }
 }
@@ -83,6 +86,8 @@ pub struct FrozenProject {
     pub attribute_values: Vec<crate::attributes::AttributeAssignment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conventions: Option<crate::conventions::ConventionsProfile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub maps: Vec<Arc<crate::process_map::ProcessMap>>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -108,6 +113,7 @@ impl FrozenProject {
             attribute_definitions: p.attribute_definitions.clone(),
             attribute_values: p.attribute_values.clone(),
             conventions: p.conventions.clone(),
+            maps: p.maps.clone(),
         }
     }
     pub fn project(&self) -> ProjectData {
@@ -125,6 +131,7 @@ impl FrozenProject {
             attribute_definitions: self.attribute_definitions.clone(),
             attribute_values: self.attribute_values.clone(),
             conventions: self.conventions.clone(),
+            maps: self.maps.clone(),
             checkpoints: vec![],
             reference_checkpoint: None,
         }

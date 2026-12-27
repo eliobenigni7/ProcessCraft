@@ -1,16 +1,28 @@
 //! Latest-wins background workers for rendering and recovery writes; results carry a key and are dropped when stale.
 use processcraft_core::{ids::ElementSelector, model::BpmnDocument};
-use processcraft_render::{Appearance, BpmnViewport, HitRegion, TextEngine, Viewport};
+use processcraft_render::{Appearance, BpmnViewport, HitGeometry, HitRegion, TextEngine, Viewport};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 
+pub enum RenderTarget {
+    Diagram {
+        document: Arc<BpmnDocument>,
+        diagram: ElementSelector,
+        view: Viewport,
+        /// Attribute overlay (view state, never saved); its spec is part of the job key.
+        overlay: Option<Arc<processcraft_core::overlay::Overlay>>,
+    },
+    /// A whole process map, at most `width` pixels wide and `max_scale` pixels per unit.
+    /// Its hit regions are in pixels.
+    Map {
+        map: Arc<processcraft_core::process_map::ProcessMap>,
+        width: f32,
+        max_scale: f32,
+    },
+}
 pub struct RenderJob {
     pub key: String,
-    pub document: Arc<BpmnDocument>,
-    pub diagram: ElementSelector,
+    pub target: RenderTarget,
     pub appearance: Appearance,
-    pub view: Viewport,
-    /// Attribute overlay (view state, never saved); its spec is part of `key`.
-    pub overlay: Option<Arc<processcraft_core::overlay::Overlay>>,
     /// Woken when the result is ready, so it is shown without a polling loop.
     pub context: egui::Context,
 }
@@ -39,21 +51,53 @@ impl Renderer {
                     }
                     slot.take().unwrap()
                 };
-                let result = BpmnViewport::build_with_overlay(
-                    &job.document,
-                    &job.diagram,
-                    job.appearance,
-                    &mut fonts,
-                    "Noto Sans",
-                    job.view,
-                    job.overlay.as_deref(),
-                )
-                .map(|v| {
-                    let size = [v.pixels.width() as usize, v.pixels.height() as usize];
+                let result = match &job.target {
+                    RenderTarget::Diagram {
+                        document,
+                        diagram,
+                        view,
+                        overlay,
+                    } => BpmnViewport::build_with_overlay(
+                        document,
+                        diagram,
+                        job.appearance,
+                        &mut fonts,
+                        "Noto Sans",
+                        *view,
+                        overlay.as_deref(),
+                    )
+                    .map(|v| (v.pixels, v.hits)),
+                    RenderTarget::Map {
+                        map,
+                        width,
+                        max_scale,
+                    } => {
+                        processcraft_render::build_map(map, job.appearance, &mut fonts, "Noto Sans")
+                            .and_then(|m| {
+                                let (w, h) = (m.scene.width(), m.scene.height());
+                                // A very tall map is drawn at the largest scale the raster allows.
+                                let fit = (16.0 * 1024.0 * 1024.0 / (w * h)).sqrt() * 0.99;
+                                let scale = (width / w).min(*max_scale).min(fit).min(16384.0 / h);
+                                let mut hits = m.hits;
+                                for hit in &mut hits {
+                                    if let HitGeometry::Shape(b) = &mut hit.geometry {
+                                        for side in
+                                            [&mut b.x, &mut b.y, &mut b.width, &mut b.height]
+                                        {
+                                            *side *= f64::from(scale);
+                                        }
+                                    }
+                                }
+                                Ok((m.scene.rasterize(scale)?, hits))
+                            })
+                    }
+                }
+                .map(|(pixels, hits)| {
+                    let size = [pixels.width() as usize, pixels.height() as usize];
                     // tiny-skia pixels are premultiplied (and opaque here: the raster starts
                     // white and paints opaque colors), so this is a plain copy off the UI thread.
-                    let image = egui::ColorImage::from_rgba_premultiplied(size, &v.pixels.take());
-                    (image, v.hits)
+                    let image = egui::ColorImage::from_rgba_premultiplied(size, &pixels.take());
+                    (image, hits)
                 })
                 .map_err(|e| e.to_string());
                 let result = RenderResult {

@@ -31,6 +31,7 @@ pub(super) fn delete_folder(p: &mut ProjectData, folder_id: XmlId) -> Result<(),
         || p.documents
             .iter()
             .any(|d| d.folder.as_ref() == Some(&folder_id))
+        || p.maps.iter().any(|m| m.folder.as_ref() == Some(&folder_id))
     {
         return Err(invalid("folder is not empty"));
     }
@@ -103,6 +104,34 @@ pub(super) fn delete_dictionary_entry(
         );
     }
     p.dictionary_entries.retain(|e| e.id != entry_id);
+    Ok(())
+}
+pub(super) fn set_navigation_link(
+    p: &mut ProjectData,
+    source: ElementKey,
+    target: Option<DocumentId>,
+    label: String,
+) -> Result<(), CommandError> {
+    // Links live at project level, so opaque (foreign) XML in the document does not block them.
+    let document = doc_nonstructural(p, source.document_id)?;
+    let node = crate::queries::find_node(document, &source.xml_id)
+        .ok_or_else(|| invalid("link source not found"))?;
+    if target.is_some() && !crate::queries::can_link(document, node) {
+        return Err(invalid(
+            "only call activities and collapsed subprocesses can link to a model",
+        ));
+    }
+    p.links.retain(|link| link.source != source);
+    if let Some(target) = target {
+        if !p.documents.iter().any(|d| d.id == target) {
+            return Err(invalid("link target not found"));
+        }
+        p.links.push(NavigationLink {
+            source,
+            target,
+            label,
+        });
+    }
     Ok(())
 }
 pub(super) fn set_dictionary_links(

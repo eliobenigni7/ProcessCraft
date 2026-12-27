@@ -1877,6 +1877,7 @@ impl ProcessCraft {
                 self.select(None);
             }
         }
+        self.link_ui(ui, node, document, editable);
         let event = matches!(
             node.kind,
             K::StartEvent

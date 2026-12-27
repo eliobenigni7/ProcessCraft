@@ -62,6 +62,13 @@ pub(super) fn drop_feedback(
         ));
     }
 }
+/// An arrow into a frame's corner: this leads to another model.
+pub(super) fn paint_open_icon(painter: &egui::Painter, c: Pos2, stroke: egui::Stroke) {
+    let at = |x: f32, y: f32| c + Vec2::new(x, y);
+    painter.line_segment([at(-4.0, 4.0), at(4.0, -4.0)], stroke);
+    painter.line_segment([at(-1.5, -4.0), at(4.0, -4.0)], stroke);
+    painter.line_segment([at(4.0, -4.0), at(4.0, 1.5)], stroke);
+}
 pub(super) fn paint_pad_icon(painter: &egui::Painter, action: PadAction, r: Rect, color: Color32) {
     let stroke = egui::Stroke::new(1.5, color);
     let c = r.center();
@@ -108,6 +115,7 @@ pub(super) fn paint_pad_icon(painter: &egui::Painter, action: PadAction, r: Rect
             );
             painter.circle_stroke(at(3.5, -3.5), 3.5, stroke);
         }
+        PadAction::Open => paint_open_icon(painter, c, stroke),
         PadAction::Delete => {
             painter.rect_stroke(
                 Rect::from_min_max(at(-5.0, -3.0), at(5.0, 7.0)),

@@ -2,6 +2,7 @@
 //! Schema 0 is a synthetic migration exercise: it lacks `description`.
 use processcraft_core::attributes::{AttributeAssignment, AttributeDefinition};
 use processcraft_core::conventions::ConventionsProfile;
+use processcraft_core::process_map::ProcessMap;
 use processcraft_core::{
     ProjectId,
     ids::{CheckpointId, XmlId},
@@ -47,6 +48,7 @@ const ANALYST_ATTRIBUTES_CAPABILITY: &str = "analyst-attributes-v1";
 const MODELING_CONVENTIONS_CAPABILITY: &str = "modeling-conventions-v1";
 
 const RACI_CONVENTIONS_CAPABILITY: &str = "raci-conventions-v1";
+const PROCESS_MAP_CAPABILITY: &str = "process-map-v1";
 
 const BASE_CAPABILITIES: &[&str] = &["comments", "checkpoints"];
 
@@ -59,6 +61,7 @@ struct Scope<'a> {
     attribute_definitions: &'a [AttributeDefinition],
     attribute_values: &'a [AttributeAssignment],
     conventions: Option<&'a ConventionsProfile>,
+    maps: &'a [Arc<ProcessMap>],
 }
 
 macro_rules! scope {
@@ -71,6 +74,7 @@ macro_rules! scope {
             attribute_definitions: &$x.attribute_definitions,
             attribute_values: &$x.attribute_values,
             conventions: $x.conventions.as_ref(),
+            maps: &$x.maps,
         }
     };
 }
@@ -180,6 +184,11 @@ const CAPABILITIES: &[Capability] = &[
                 .is_some_and(ConventionsProfile::uses_raci_rules)
         },
         refusal: "RACI conventions require capability",
+    },
+    Capability {
+        name: PROCESS_MAP_CAPABILITY,
+        used: |s| !s.maps.is_empty(),
+        refusal: "process maps require capability",
     },
 ];
 const MIMETYPE_ENTRY_LIMIT: usize = 128;
@@ -360,6 +369,8 @@ struct ProjectDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     conventions: Option<ConventionsProfile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    maps: Vec<Arc<ProcessMap>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     checkpoints: Vec<CheckpointMeta>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reference_checkpoint: Option<CheckpointId>,
@@ -390,6 +401,8 @@ struct FrozenDto {
     attribute_values: Vec<AttributeAssignment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     conventions: Option<ConventionsProfile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    maps: Vec<Arc<ProcessMap>>,
 }
 fn resource_dto(r: &Resource) -> ResourceDto {
     ResourceDto {
@@ -459,6 +472,7 @@ pub fn write_bytes(project: &ProjectData) -> Result<Vec<u8>, NativeError> {
         attribute_definitions: project.attribute_definitions.clone(),
         attribute_values: project.attribute_values.clone(),
         conventions: project.conventions.clone(),
+        maps: project.maps.clone(),
         checkpoints: project
             .checkpoints
             .iter()
@@ -525,6 +539,7 @@ pub fn write_bytes(project: &ProjectData) -> Result<Vec<u8>, NativeError> {
             attribute_definitions: c.attribute_definitions.clone(),
             attribute_values: c.attribute_values.clone(),
             conventions: c.conventions.clone(),
+            maps: c.maps.clone(),
         };
         let bytes = serde_json::to_vec(&dto).map_err(err)?;
         if bytes.len() > JSON_LIMIT {
@@ -723,6 +738,7 @@ fn load_with_limits(
             attribute_definitions: vec![],
             attribute_values: vec![],
             conventions: None,
+            maps: vec![],
             checkpoints: vec![],
             reference_checkpoint: None,
         }
@@ -742,6 +758,7 @@ fn load_with_limits(
             attribute_definitions: vec![],
             attribute_values: vec![],
             conventions: None,
+            maps: vec![],
             checkpoints: vec![],
             reference_checkpoint: None,
         }
@@ -841,6 +858,7 @@ fn load_with_limits(
                 attribute_definitions: c.attribute_definitions,
                 attribute_values: c.attribute_values,
                 conventions: c.conventions,
+                maps: c.maps,
             },
         });
     }
@@ -863,6 +881,7 @@ fn load_with_limits(
         attribute_definitions: dto.attribute_definitions,
         attribute_values: dto.attribute_values,
         conventions: dto.conventions,
+        maps: dto.maps,
     };
     if project.id != manifest.project_id
         || (if manifest.schema < 2 {
@@ -986,6 +1005,7 @@ mod limit_tests {
             ANALYST_ATTRIBUTES_CAPABILITY,
             MODELING_CONVENTIONS_CAPABILITY,
             RACI_CONVENTIONS_CAPABILITY,
+            PROCESS_MAP_CAPABILITY,
         ];
         assert_eq!(CAPABILITIES.len(), constants.len());
         for name in constants {

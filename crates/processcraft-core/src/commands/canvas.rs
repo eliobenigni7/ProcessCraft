@@ -816,6 +816,8 @@ pub(super) fn delete(
     for pr in &mut d.processes {
         clear_removed_defaults(&mut pr.nodes, &removed);
     }
+    // A collapsed subprocess takes its own diagram with it.
+    d.diagrams.retain(|dg| !removed.contains(&dg.plane));
     for dg in &mut d.diagrams {
         dg.shapes.retain(|s| !removed.contains(&s.element));
         dg.edges.retain(|e| !removed.contains(&e.element));

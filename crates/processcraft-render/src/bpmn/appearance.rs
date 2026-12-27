@@ -21,7 +21,7 @@ impl Appearance {
         matches!(self, Self::CanvasLight | Self::CanvasDark)
     }
     /// The background, also used to knock out markers drawn over lines.
-    pub(super) fn paper(self) -> [u8; 3] {
+    pub(crate) fn paper(self) -> [u8; 3] {
         match self {
             Self::Light => [255, 255, 255],
             Self::Dark => [27, 31, 38],
@@ -30,7 +30,7 @@ impl Appearance {
         }
     }
     /// Default text and outline colour of the appearance.
-    pub(super) fn ink(self) -> [u8; 3] {
+    pub(crate) fn ink(self) -> [u8; 3] {
         match self {
             Self::Light => DARK_INK,
             Self::Dark => [230, 234, 240],
@@ -39,7 +39,7 @@ impl Appearance {
         }
     }
     /// Default fill of shapes.
-    pub(super) fn fill(self) -> [u8; 3] {
+    pub(crate) fn fill(self) -> [u8; 3] {
         match self {
             Self::Light | Self::CanvasLight => [255, 255, 255],
             Self::Dark => [47, 53, 63],

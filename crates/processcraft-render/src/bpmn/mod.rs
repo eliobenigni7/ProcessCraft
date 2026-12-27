@@ -9,7 +9,7 @@ mod hit;
 mod labels;
 mod markers;
 mod overlay;
-mod primitives;
+pub(crate) mod primitives;
 mod scene;
 mod semantics;
 mod viewport;

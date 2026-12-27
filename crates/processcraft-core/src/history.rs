@@ -90,6 +90,7 @@ impl History {
         let mut docs = HashSet::new();
         let mut resources = HashSet::new();
         let mut projects = HashSet::new();
+        let mut maps = HashSet::new();
         let mut total = vec_cost(&self.undo) + vec_cost(&self.redo);
         for entry in self.undo.iter().chain(&self.redo) {
             total += vec_cost(&entry.selection);
@@ -145,7 +146,8 @@ impl History {
                     }
                 }
                 total += attribute_cost(&c.attribute_definitions, &c.attribute_values)
-                    + conventions_cost(&c.conventions);
+                    + conventions_cost(&c.conventions)
+                    + maps_cost(&c.maps, &mut maps);
                 for f in &c.folders {
                     total += xml(&f.id) + string(&f.name) + opt_xml(&f.parent);
                 }
@@ -184,7 +186,8 @@ impl History {
                 }
             }
             total += attribute_cost(&p.attribute_definitions, &p.attribute_values)
-                + conventions_cost(&p.conventions);
+                + conventions_cost(&p.conventions)
+                + maps_cost(&p.maps, &mut maps);
             for f in &p.folders {
                 total += xml(&f.id) + string(&f.name) + opt_xml(&f.parent);
             }
@@ -242,6 +245,30 @@ impl StringCost for crate::bpmn_metadata::DocumentationSet {
             Self::Structured(_) => 0,
         }
     }
+}
+/// Each distinct map once: undo entries share unchanged maps.
+fn maps_cost(maps: &Vec<Arc<crate::process_map::ProcessMap>>, seen: &mut HashSet<usize>) -> usize {
+    vec_cost(maps)
+        + maps
+            .iter()
+            .filter(|map| seen.insert(Arc::as_ptr(map) as usize))
+            .map(|map| {
+                size_of::<crate::process_map::ProcessMap>()
+                    + string(&map.name)
+                    + opt_xml(&map.folder)
+                    + vec_cost(&map.bands)
+                    + map
+                        .items()
+                        .iter()
+                        .map(|item| {
+                            size_of::<crate::process_map::MapItem>()
+                                + xml(&item.id)
+                                + string(&item.name)
+                                + string(&item.description)
+                        })
+                        .sum::<usize>()
+            })
+            .sum::<usize>()
 }
 /// Rule list plus every verb string; a constant for the rule headers.
 fn conventions_cost(profile: &Option<crate::conventions::ConventionsProfile>) -> usize {

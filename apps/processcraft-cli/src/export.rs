@@ -33,17 +33,38 @@ pub(crate) fn render_export(
     project: &ProjectData,
     options: ImageExport,
 ) -> Result<(Vec<u8>, Value), ExportFailure> {
+    let appearance = if options.dark {
+        Appearance::Dark
+    } else {
+        Appearance::Light
+    };
+    if let Some(map) = project.maps.iter().find(|m| m.id == options.document_id) {
+        if options.overlay.is_some() {
+            return Err(ExportFailure::Overlay(
+                "a process map has no attributes to overlay".into(),
+            ));
+        }
+        let output = processcraft_render::export_map(
+            map,
+            ExportOptions {
+                format: options.format,
+                appearance,
+                scale: options.scale,
+                // A map drawing loses nothing; only the PDF text notice is reported.
+                acknowledge_diagnostics: true,
+            },
+            &mut TextEngine::new(),
+            crate::run::FONT_FAMILY,
+        )
+        .map_err(|e| ExportFailure::Render(e.to_string()))?;
+        return Ok(report(output));
+    }
     let document = project
         .documents
         .iter()
         .find(|d| d.id == options.document_id)
         .ok_or(ExportFailure::DocumentNotFound)?;
     let diagram = options.diagram_id.ok_or(ExportFailure::DiagramRequired)?;
-    let appearance = if options.dark {
-        Appearance::Dark
-    } else {
-        Appearance::Light
-    };
     let overlay = options
         .overlay
         .map(|requested| {
@@ -83,8 +104,11 @@ pub(crate) fn render_export(
         overlay.as_ref(),
     )
     .map_err(|e| ExportFailure::Render(e.to_string()))?;
-    Ok((
+    Ok(report(output))
+}
+fn report(output: processcraft_render::ExportedDiagram) -> (Vec<u8>, Value) {
+    (
         output.bytes,
         json!({"origin":output.origin,"logicalSize":output.logical_size,"pixelSize":output.pixel_size,"diagnostics":output.diagnostics}),
-    ))
+    )
 }

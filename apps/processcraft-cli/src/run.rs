@@ -449,7 +449,7 @@ pub fn execute(command: Command) -> Result<(), Error> {
         } => export_image_cli(ImageCli {
             input: &input,
             document_id: &document_id,
-            diagram_id: &diagram_id,
+            diagram_id: diagram_id.as_deref(),
             format,
             out: &out,
             scale,
@@ -767,6 +767,12 @@ fn query_project(path: &Path, query: Query) -> Result<(), Error> {
         Query::Diagnostics => {
             let (list, errors, warnings) = diagnostics_fields(&project.diagnostics());
             json!({"diagnostics": list, "errorCount": errors, "warningCount": warnings})
+        }
+        Query::Maps => json!({"maps": queries::process_maps(project, "")}),
+        Query::DrillTargets { document_id } => {
+            let document: DocumentId = document_id.parse().map_err(|e| error(exit::USAGE, e))?;
+            json!({"targets": queries::drill_targets(project, document)
+                .ok_or_else(|| error(exit::DATA, "document not found"))?})
         }
         Query::Attributes { document_id } => {
             let document: DocumentId = document_id.parse().map_err(|e| error(exit::USAGE, e))?;
@@ -1214,7 +1220,7 @@ fn write_export(out: &Path, bytes: &[u8], report: Value, must_be_new: bool) -> R
 struct ImageCli<'a> {
     input: &'a Path,
     document_id: &'a str,
-    diagram_id: &'a str,
+    diagram_id: Option<&'a str>,
     format: crate::args::ImageFormat,
     out: &'a Path,
     scale: f32,
@@ -1240,10 +1246,13 @@ fn export_image_cli(o: ImageCli) -> Result<(), Error> {
     }
     distinct_files(o.input, o.out)?;
     let loaded = native::load_bytes(&read_native(o.input)?).map_err(|e| error(exit::DATA, e))?;
-    let diagram = o.diagram_id.parse().map_err(|e| error(exit::USAGE, e))?;
+    let diagram = o
+        .diagram_id
+        .map(|id| id.parse().map_err(|e| error(exit::USAGE, e)))
+        .transpose()?;
     let options = ImageExport {
         document_id: o.document_id.parse().map_err(|e| error(exit::USAGE, e))?,
-        diagram_id: Some(&diagram),
+        diagram_id: diagram.as_ref(),
         format: match o.format {
             crate::args::ImageFormat::Svg => ExportFormat::Svg,
             crate::args::ImageFormat::Png => ExportFormat::Png,
@@ -1262,7 +1271,6 @@ fn export_image_cli(o: ImageCli) -> Result<(), Error> {
     let (bytes, report) =
         render_export(&loaded.project, options).map_err(|failure| match failure {
             ExportFailure::DocumentNotFound => error(exit::DATA, "document not found"),
-            // Unreachable: the CLI always passes a diagram.
             ExportFailure::DiagramRequired => error(exit::USAGE, "--diagram-id is required"),
             ExportFailure::Overlay(e) => error(exit::USAGE, e),
             ExportFailure::Render(e) => error(exit::DATA, e),

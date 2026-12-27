@@ -2893,3 +2893,61 @@ fn modeling_conventions_round_trip_and_capability_gate() {
     });
     assert!(load_bytes(&archive(&contents)).is_err());
 }
+
+#[test]
+fn process_map_capability_covers_live_and_checkpoint_maps_and_is_absent_without_them() {
+    use processcraft_core::{
+        ids::{CheckpointId, DocumentId},
+        model::{Checkpoint, FrozenProject},
+        process_map::{BandKind, MapBand, MapItem, MapTarget, ProcessMap},
+    };
+    let capabilities = |bytes: &[u8]| {
+        let (_, manifest) = entries(bytes)
+            .into_iter()
+            .find(|(name, _)| name == "manifest.json")
+            .unwrap();
+        let manifest: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+        manifest["required_capabilities"].to_string()
+    };
+    let mut project = project();
+    assert!(!capabilities(&write_bytes(&project).unwrap()).contains("process-map-v1"));
+    let mut map = ProcessMap::new("Landscape".into());
+    map.bands = vec![MapBand {
+        kind: BandKind::Core,
+        items: vec![MapItem {
+            id: "sell".parse().unwrap(),
+            name: "Sell".into(),
+            description: "From lead to order".into(),
+            // A target that is gone is stored as it is and reported as a problem.
+            target: Some(MapTarget::Document(DocumentId::new())),
+            children: vec![],
+        }],
+    }];
+    project.maps.push(Arc::new(map));
+    let frozen = FrozenProject::capture(&project);
+    for checkpoint_only in [false, true] {
+        if checkpoint_only {
+            project.maps.clear();
+            project.checkpoints.push(Checkpoint {
+                id: CheckpointId::new(),
+                name: "snapshot".into(),
+                created_unix_ms: 0,
+                content: frozen.clone(),
+            });
+        }
+        let bytes = write_bytes(&project).unwrap();
+        assert!(capabilities(&bytes).contains("process-map-v1"));
+        let loaded = load_bytes(&bytes).unwrap().project;
+        assert_eq!(loaded.maps, project.maps);
+        assert_eq!(
+            loaded.content_identity().unwrap(),
+            project.content_identity().unwrap()
+        );
+        // Without the declaration the content is refused, never dropped.
+        let mut contents = entries(&bytes);
+        edit_json(&mut contents, "manifest.json", |manifest| {
+            manifest["required_capabilities"] = serde_json::json!(["comments", "checkpoints"])
+        });
+        assert!(load_bytes(&archive(&contents)).is_err());
+    }
+}

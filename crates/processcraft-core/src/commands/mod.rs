@@ -667,6 +667,24 @@ pub enum Mutation {
     SetConventionsProfile {
         profile: Option<crate::conventions::ConventionsProfile>,
     },
+    /// Link a call activity or a collapsed subprocess to the model that details it; `None`
+    /// removes the link. An element has at most one link.
+    SetNavigationLink {
+        source: ElementKey,
+        target: Option<DocumentId>,
+        label: String,
+    },
+    CreateProcessMap {
+        map: crate::process_map::ProcessMap,
+    },
+    /// Whole-value replacement of the map with the same ID.
+    SetProcessMap {
+        map: crate::process_map::ProcessMap,
+    },
+    /// Items of other maps that pointed at this map stay and are reported as problems.
+    DeleteProcessMap {
+        map_id: DocumentId,
+    },
 
     CreateDocument {
         document: BpmnDocument,
@@ -2157,6 +2175,14 @@ fn mutate(p: &mut ProjectData, m: Mutation) -> Result<(), CommandError> {
             }
             p.conventions = profile;
         }
+        Mutation::SetNavigationLink {
+            source,
+            target,
+            label,
+        } => dictionary::set_navigation_link(p, source, target, label)?,
+        Mutation::CreateProcessMap { map } => p.maps.push(Arc::new(map)),
+        Mutation::SetProcessMap { map } => crate::process_map::apply_set(p, map)?,
+        Mutation::DeleteProcessMap { map_id } => crate::process_map::apply_delete(p, map_id)?,
         Mutation::CreateDocument { document } => p.documents.push(Arc::new(document)),
         Mutation::SetFlowCondition {
             document_id,
@@ -2181,6 +2207,17 @@ fn mutate(p: &mut ProjectData, m: Mutation) -> Result<(), CommandError> {
         }
         Mutation::DeleteDocument { document_id } => {
             doc_structural(p, document_id)?;
+            warn(
+                crate::queries::inbound_links(p, document_id)
+                    .into_iter()
+                    .filter(|link| link.kind == crate::queries::InboundKind::NavigationLink)
+                    .map(|link| {
+                        format!(
+                            "Removed the link from \"{}\" in \"{}\"",
+                            link.name, link.owner
+                        )
+                    }),
+            );
             p.documents.retain(|d| d.id != document_id);
             prune_removed_element_refs(p, document_id, None);
             p.links.retain(|l| l.target != document_id);
@@ -2564,6 +2601,10 @@ static COMMAND_DESCRIPTORS: &[CommandDescriptor] = &[
     descriptor!("deleteAttributeDefinition","Delete attribute definition","definition_id":"AttributeDefinitionId","resolution":"AttributeDeleteResolution"),
     descriptor!("setAttributeValues","Set attribute values","source":"ElementKey","values":"AttributeValueInput[]"),
     descriptor!("setConventionsProfile","Set modeling conventions profile","profile":"ConventionsProfile|null"),
+    descriptor!("setNavigationLink","Link a call activity or collapsed subprocess to the model that details it","source":"ElementKey","target":"DocumentId|null","label":"string"),
+    descriptor!("createProcessMap","Create process map","map":"ProcessMap"),
+    descriptor!("setProcessMap","Replace process map","map":"ProcessMap"),
+    descriptor!("deleteProcessMap","Delete process map","map_id":"DocumentId"),
     descriptor!("batch","Apply batch","mutations":"Mutation[]"),
     descriptor!("undo", "Undo"),
     descriptor!("redo", "Redo"),
