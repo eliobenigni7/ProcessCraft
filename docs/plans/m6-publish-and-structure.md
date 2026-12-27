@@ -16,8 +16,9 @@ export contract), §16.1 (CLI), §17 (limits). Depends on [M5](m5-analyst-founda
 (M5.1), RACI (M5.3) and the overlay (M5.4).
 
 **Status:** The 0.3.0 [HTML handbook](../book/src/analysts/handbook.md) implements part of M6.1.
-It publishes the entire project with browser search and print. The optional document subset,
-process map, semantic diff and full M6 acceptance remain open.
+It publishes the entire project with browser search and print. The core comparison and the CLI
+`diff` of M6.3 are implemented ([evidence](../implementation/m6-evidence.md)). The optional document
+subset, process map, visual comparison and full M6 acceptance remain open.
 
 ## Boundaries
 
@@ -231,12 +232,12 @@ observed, not promised (see Risks).
 run}.rs`; `apps/processcraft/src/app/review.rs`; `crates/processcraft-render/src/bpmn/appearance.rs` (overlay
 palette only).
 
-- [ ] Core: `queries::compare_projects(before: &ProjectData, after: &ProjectData) ->
+- [x] Core: `queries::compare_projects(before: &ProjectData, after: &ProjectData) ->
   CheckpointComparison`; `compare_checkpoint` becomes a thin wrapper
   (`checkpoint.content.project()` versus the working project). Extend the result with what M5 added:
   attribute definitions and values (already per element from M5.1), conventions profile, process
   maps. The paginated field views (`checkpoint_fields_page`) keep working.
-- [ ] CLI `diff <A> <B> [--json] [--exit-code]` in `args.rs`/`run.rs`. Each side is a native project
+- [x] CLI `diff <A> <B> [--json] [--exit-code]` in `args.rs`/`run.rs`. Each side is a native project
   or a BPMN file (detected as `inspect` does with `is_xml`). Native versus native pairs documents by
   `DocumentId`. When either side is BPMN, both sides must contain exactly one document and those two
   are paired; anything else is refused with exit 2 and a message. Elements pair by
@@ -244,7 +245,7 @@ palette only).
   a plain-text summary grouped as §10.3 requires (added, removed, renamed, changed properties,
   changed attributes, changed flows, moved shapes); `--json` emits the `CheckpointComparison`. Exit 0
   on success whether or not differences exist; `--exit-code` returns 3 when they do.
-- [ ] Document the git setup in `README.md`: `git difftool --extcmd="processcraft-cli diff"` and the
+- [x] Document the git setup in `README.md`: `git difftool --extcmd="processcraft-cli diff"` and the
   equivalent `difftool.processcraft.cmd` configuration. No git integration code.
 - [ ] Visual comparison. `overlay::comparison_overlays(&CheckpointComparison, document_id,
   diagram_id) -> (Overlay, Overlay)`: one for the newer state (added, changed, moved) and one for the

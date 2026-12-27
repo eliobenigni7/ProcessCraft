@@ -1966,3 +1966,249 @@ fn unsupported_gui_attachment_fails_before_starting_a_server() {
     assert!(!message.contains("private-test-value"));
     assert!(result.stdout.is_empty());
 }
+
+#[cfg(any(windows, target_os = "linux"))]
+mod diff {
+    use super::*;
+
+    const DOCUMENT: &str = "11111111-1111-4111-8111-111111111111";
+
+    fn ok(t: &Temp, args: &[&str]) -> String {
+        let result = command(&t.0).current_dir(&t.0).args(args).output().unwrap();
+        assert!(
+            result.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        String::from_utf8(result.stdout).unwrap()
+    }
+
+    /// Writes a.processcraft and the edited b.processcraft, with one edit per change class.
+    fn two_versions(t: &Temp) {
+        assert!(
+            run_new(t, &t.path("a.processcraft")).status.success(),
+            "fixture project"
+        );
+        let edit = |mut mutation: serde_json::Value| {
+            mutation["document_id"] = DOCUMENT.into();
+            mutation
+        };
+        let batch = serde_json::json!({"type":"batch","mutations":[
+            edit(serde_json::json!({"type":"rename","element_id":"review","name":"Check \u{1b}request"})),
+            edit(serde_json::json!({"type":"documentation","element_id":"order","documentation":"By phone"})),
+            edit(serde_json::json!({"type":"delete","element_id":"flow_rejected"})),
+            edit(serde_json::json!({"type":"moveShape","diagram_id":"procurement_diagram","shape_id":"pc_shape_start",
+                "bounds":{"x":90,"y":110,"width":36,"height":36}})),
+            edit(serde_json::json!({"type":"append","diagram_id":"procurement_diagram","source_id":"review",
+                "kind":"UserTask","name":"Notify","node_id":"notify","shape_id":"notify_shape",
+                "flow_id":"notify_flow","edge_id":"notify_edge"})),
+        ]});
+        // XML cannot carry the escape character, so only the native test uses that name.
+        fs::write(t.path("edit.json"), batch.to_string()).unwrap();
+        fs::write(
+            t.path("edit-bpmn.json"),
+            batch.to_string().replace("\\u001b", ""),
+        )
+        .unwrap();
+        for (batch, out) in [
+            ("edit.json", "b.processcraft"),
+            ("edit-bpmn.json", "c.processcraft"),
+        ] {
+            ok(
+                t,
+                &[
+                    "run",
+                    "--in",
+                    "a.processcraft",
+                    "--batch",
+                    batch,
+                    "--out",
+                    out,
+                ],
+            );
+        }
+        for name in ["a", "c"] {
+            ok(
+                t,
+                &[
+                    "export-bpmn",
+                    &format!("{name}.processcraft"),
+                    "--document-id",
+                    DOCUMENT,
+                    "--out",
+                    &format!("{name}.bpmn"),
+                    "--acknowledge-native-fields",
+                ],
+            );
+        }
+    }
+
+    fn ids(value: &serde_json::Value, group: &str) -> Vec<String> {
+        let mut ids: Vec<_> = value[group]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|change| change["key"]["xml_id"].as_str().unwrap().to_owned())
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    #[test]
+    fn lists_the_edits_between_two_projects_and_only_those() {
+        let t = Temp::new();
+        two_versions(&t);
+        let json = ok(&t, &["diff", "a.processcraft", "b.processcraft", "--json"]);
+        let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(ids(&json, "added_elements"), ["notify", "notify_flow"]);
+        assert_eq!(ids(&json, "removed_elements"), ["flow_rejected"]);
+        assert_eq!(ids(&json, "renamed_elements"), ["review"]);
+        assert!(ids(&json, "changed_properties").contains(&"order".to_owned()));
+        assert!(
+            json["moved_shapes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|shape| shape["element_id"] == "start")
+        );
+
+        let text = ok(&t, &["diff", "a.processcraft", "b.processcraft"]);
+        assert!(
+            text.contains("documentation: \"\" -> \"By phone\""),
+            "{text}"
+        );
+        // Consequences of an added or removed element are not repeated on its process.
+        assert!(!text.contains("(procurement)"), "{text}");
+        // Names come from the file; control characters must not reach the terminal.
+        assert!(
+            !text.contains('\u{1b}') && text.contains("\\u{1b}"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn compares_bpmn_files_and_a_project_with_a_bpmn_file() {
+        let t = Temp::new();
+        two_versions(&t);
+        assert_eq!(
+            ok(&t, &["diff", "a.processcraft", "a.bpmn", "--exit-code"]),
+            "No differences\n"
+        );
+        let bpmn = ok(&t, &["diff", "a.bpmn", "c.bpmn"]);
+        assert!(bpmn.contains("\"Review request\" -> \"Check request\" (review)"));
+        assert!(bpmn.contains("\"Notify\" (notify)") && bpmn.contains("flow_rejected"));
+        assert_eq!(ok(&t, &["diff", "a.processcraft", "c.bpmn"]), bpmn);
+    }
+
+    #[test]
+    fn bpmn_without_xml_ids_equals_itself_and_ignores_the_random_import_ids() {
+        let t = Temp::new();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/bpmn");
+        for name in ["anonymous-identities", "extensions"] {
+            fs::copy(fixtures.join(format!("{name}.bpmn")), t.path("source.bpmn")).unwrap();
+            let args = ["diff", "source.bpmn", "source.bpmn", "--exit-code"];
+            assert_eq!(ok(&t, &args), "No differences\n", "{name}");
+        }
+    }
+
+    #[test]
+    fn exit_status_changes_only_on_request() {
+        let t = Temp::new();
+        two_versions(&t);
+        ok(&t, &["diff", "a.processcraft", "b.processcraft"]);
+        let status = |args: &[&str]| {
+            command(&t.0)
+                .current_dir(&t.0)
+                .args(args)
+                .output()
+                .unwrap()
+                .status
+                .code()
+        };
+        let differ = ["diff", "a.processcraft", "b.processcraft", "--exit-code"];
+        assert_eq!(status(&differ), Some(3));
+        ok(
+            &t,
+            &["diff", "a.processcraft", "a.processcraft", "--exit-code"],
+        );
+    }
+
+    #[test]
+    fn a_project_with_several_documents_is_not_paired_with_bpmn() {
+        let t = Temp::new();
+        two_versions(&t);
+        let second = serde_json::json!({"type":"batch","mutations":[{"type":"createDocument","document":{
+            "id":"22222222-2222-4222-8222-222222222222","name":"Second","folder":null,
+            "definitions_id":"defs2","processes":[],"collaboration":null,"diagrams":[],
+            "provenance":null,"capability":"Editable"}}]});
+        fs::write(t.path("second.json"), second.to_string()).unwrap();
+        ok(
+            &t,
+            &[
+                "run",
+                "--in",
+                "a.processcraft",
+                "--batch",
+                "second.json",
+                "--out",
+                "two.processcraft",
+            ],
+        );
+        let result = cli(
+            &[
+                "diff".as_ref(),
+                t.path("two.processcraft").as_os_str(),
+                t.path("a.bpmn").as_os_str(),
+            ],
+            &t.0,
+        );
+        assert_eq!(result.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&result.stderr).contains("has 2 documents"));
+        // Between projects, the new document is simply an addition.
+        let text = ok(&t, &["diff", "a.processcraft", "two.processcraft"]);
+        assert_eq!(text, "Added document \"Second\"\n");
+    }
+
+    #[test]
+    fn works_as_a_git_difftool() {
+        let t = Temp::new();
+        two_versions(&t);
+        let repository = t.path("repository");
+        fs::create_dir(&repository).unwrap();
+        let git = |args: &[&str]| {
+            let result = std::process::Command::new("git")
+                .current_dir(&repository)
+                .args([
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.invalid",
+                ])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{args:?}: {}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            String::from_utf8(result.stdout).unwrap()
+        };
+        git(&["init", "-q"]);
+        fs::copy(t.path("a.processcraft"), repository.join("p.processcraft")).unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "first"]);
+        fs::copy(t.path("c.processcraft"), repository.join("p.processcraft")).unwrap();
+        // Git runs the command through its own shell, which needs forward slashes.
+        let tool = env!("CARGO_BIN_EXE_processcraft-cli").replace('\\', "/");
+        let text = git(&[
+            "difftool",
+            "--no-prompt",
+            &format!("--extcmd='{tool}' diff"),
+        ]);
+        assert!(
+            text.contains("\"Review request\" -> \"Check request\" (review)"),
+            "{text}"
+        );
+    }
+}

@@ -1283,16 +1283,41 @@ pub struct CheckpointComparison {
     pub moved_shapes: Vec<DiagramElementChange>,
     pub rerouted_edges: Vec<DiagramElementChange>,
     pub changed_document_properties: Vec<DocumentId>,
+    /// Documents kept as preserved source on at least one side: their elements are not compared,
+    /// only whether the original bytes differ.
+    #[serde(default)]
+    pub source_bytes_differ: Vec<DocumentId>,
 }
+impl CheckpointComparison {
+    /// True when the two states have the same content.
+    pub fn is_empty(&self) -> bool {
+        // Every field is a flag or a list, so a new field is covered without touching this.
+        serde_json::to_value(self).is_ok_and(|value| {
+            value.as_object().is_some_and(|fields| {
+                fields
+                    .values()
+                    .all(|v| v == false || v.as_array().is_some_and(Vec::is_empty))
+            })
+        })
+    }
+}
+
+/// Changes from a stored checkpoint to the working project.
 pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<CheckpointComparison> {
-    let frozen = &project.checkpoints.iter().find(|c| c.id == id)?.content;
+    let checkpoint = project.checkpoints.iter().find(|c| c.id == id)?;
+    compare_projects(&checkpoint.content.project(), project)
+}
+
+/// Changes from `base` to `project`. Documents pair by ID and elements by selector.
+/// Checkpoints are history, not content, and are not compared.
+pub fn compare_projects(base: &ProjectData, project: &ProjectData) -> Option<CheckpointComparison> {
     let added_documents = project
         .documents
         .iter()
-        .filter(|d| !frozen.documents.iter().any(|old| old.id == d.id))
+        .filter(|d| !base.documents.iter().any(|old| old.id == d.id))
         .map(|d| d.id)
         .collect();
-    let removed_documents = frozen
+    let removed_documents = base
         .documents
         .iter()
         .filter(|d| !project.documents.iter().any(|current| current.id == d.id))
@@ -1302,8 +1327,7 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
         .documents
         .iter()
         .filter(|d| {
-            frozen
-                .documents
+            base.documents
                 .iter()
                 .find(|old| old.id == d.id)
                 .is_some_and(|old| serde_json::to_value(old).ok() != serde_json::to_value(d).ok())
@@ -1312,7 +1336,7 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
         .collect();
     let dictionary_changed =
         serde_json::to_value((&project.dictionary_entries, &project.dictionary_links)).ok()
-            != serde_json::to_value((&frozen.dictionary_entries, &frozen.dictionary_links)).ok();
+            != serde_json::to_value((&base.dictionary_entries, &base.dictionary_links)).ok();
     // Order-insensitive: both vectors are sets (by definition ID and by
     // source and definition), so a re-set value never reads as a change.
     let sorted_rows = |value: serde_json::Result<serde_json::Value>| {
@@ -1324,17 +1348,17 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
         rows
     };
     let attributes_changed = sorted_rows(serde_json::to_value(&project.attribute_definitions))
-        != sorted_rows(serde_json::to_value(&frozen.attribute_definitions))
+        != sorted_rows(serde_json::to_value(&base.attribute_definitions))
         || sorted_rows(serde_json::to_value(&project.attribute_values))
-            != sorted_rows(serde_json::to_value(&frozen.attribute_values));
-    let conventions_changed = project.conventions != frozen.conventions;
+            != sorted_rows(serde_json::to_value(&base.attribute_values));
+    let conventions_changed = project.conventions != base.conventions;
     let resource_keys = |resources: &[Resource]| {
         resources
             .iter()
             .map(|r| (r.id.clone(), r.content_hash, r.media_type.clone()))
             .collect::<Vec<_>>()
     };
-    let resources_changed = resource_keys(&project.resources) != resource_keys(&frozen.resources);
+    let resources_changed = resource_keys(&project.resources) != resource_keys(&base.resources);
     let mut added_elements = vec![];
     let mut removed_elements = vec![];
     let mut renamed_elements = vec![];
@@ -1343,8 +1367,9 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
     let mut moved_shapes = vec![];
     let mut rerouted_edges = vec![];
     let mut changed_document_properties = vec![];
+    let mut source_bytes_differ = vec![];
     for document in &project.documents {
-        let Some(before) = frozen.documents.iter().find(|d| d.id == document.id) else {
+        let Some(before) = base.documents.iter().find(|d| d.id == document.id) else {
             continue;
         };
         if before.name != document.name
@@ -1356,6 +1381,17 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
             || before.relationships != document.relationships
         {
             changed_document_properties.push(document.id);
+        }
+        // Preserved source has no typed elements: only its bytes can be compared.
+        let sources = (
+            preserved_source_hash(base, before),
+            preserved_source_hash(project, document),
+        );
+        if sources != (None, None) {
+            if sources.0 != sources.1 {
+                source_bytes_differ.push(document.id);
+            }
+            continue;
         }
         let old = semantic_properties(before)?;
         let new = semantic_properties(document)?;
@@ -1494,10 +1530,10 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
     let added_links = project
         .links
         .iter()
-        .filter(|link| !frozen.links.iter().any(|old| navigation_equal(link, old)))
+        .filter(|link| !base.links.iter().any(|old| navigation_equal(link, old)))
         .cloned()
         .collect();
-    let removed_links = frozen
+    let removed_links = base
         .links
         .iter()
         .filter(|link| {
@@ -1512,14 +1548,14 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
         .dictionary_links
         .iter()
         .filter(|link| {
-            !frozen
+            !base
                 .dictionary_links
                 .iter()
                 .any(|old| dictionary_equal(link, old))
         })
         .cloned()
         .collect();
-    let removed_dictionary_links = frozen
+    let removed_dictionary_links = base
         .dictionary_links
         .iter()
         .filter(|link| {
@@ -1550,7 +1586,7 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
         }
     };
     for value in &project.attribute_values {
-        let previous = frozen
+        let previous = base
             .attribute_values
             .iter()
             .find(|old| old.source == value.source && old.definition == value.definition);
@@ -1559,7 +1595,7 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
             continue;
         }
         let name = name_of(&project.attribute_definitions, value.definition)
-            .or_else(|| name_of(&frozen.attribute_definitions, value.definition))
+            .or_else(|| name_of(&base.attribute_definitions, value.definition))
             .unwrap_or_else(|| value.definition.to_string());
         push_difference(
             value.source.clone(),
@@ -1574,14 +1610,14 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
             },
         );
     }
-    for value in frozen.attribute_values.iter().filter(|old| {
+    for value in base.attribute_values.iter().filter(|old| {
         !project
             .attribute_values
             .iter()
             .any(|current| current.source == old.source && current.definition == old.definition)
     }) {
         let name = name_of(&project.attribute_definitions, value.definition)
-            .or_else(|| name_of(&frozen.attribute_definitions, value.definition))
+            .or_else(|| name_of(&base.attribute_definitions, value.definition))
             .unwrap_or_else(|| value.definition.to_string());
         push_difference(
             value.source.clone(),
@@ -1627,13 +1663,13 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
         added_dictionary_links,
         removed_dictionary_links,
         comments_changed: serde_json::to_value(&project.comments).ok()
-            != serde_json::to_value(&frozen.comments).ok(),
+            != serde_json::to_value(&base.comments).ok(),
         links_changed: serde_json::to_value(&project.links).ok()
-            != serde_json::to_value(&frozen.links).ok(),
-        project_properties_changed: project.name != frozen.name
-            || project.description != frozen.description
+            != serde_json::to_value(&base.links).ok(),
+        project_properties_changed: project.name != base.name
+            || project.description != base.description
             || serde_json::to_value(&project.folders).ok()
-                != serde_json::to_value(&frozen.folders).ok(),
+                != serde_json::to_value(&base.folders).ok(),
         added_elements,
         removed_elements,
         renamed_elements,
@@ -1642,6 +1678,7 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
         moved_shapes,
         rerouted_edges,
         changed_document_properties,
+        source_bytes_differ,
         added_documents,
         removed_documents,
         changed_documents,
@@ -1650,6 +1687,85 @@ pub fn compare_checkpoint(project: &ProjectData, id: CheckpointId) -> Option<Che
         conventions_changed,
         resources_changed,
     })
+}
+
+/// Hash of the original bytes when the document is preserved source, otherwise `None`.
+fn preserved_source_hash(project: &ProjectData, document: &BpmnDocument) -> Option<[u8; 32]> {
+    let Capability::PreservedSource { source_resource_id } = &document.capability else {
+        return None;
+    };
+    project
+        .resources
+        .iter()
+        .find(|r| r.id == *source_resource_id)
+        .map(|r| r.content_hash)
+}
+
+/// Replaces the random native IDs of a project by IDs derived from each element's place in the
+/// model. BPMN elements without an XML ID get a new native ID on every import; without this, two
+/// imports of one file would not pair them. For comparison only: the IDs are not persistent.
+// ponytail: pairs by position among unnamed siblings, so inserting one before another reports the
+// later ones as changed; match by content if files without IDs turn out to be common.
+pub fn with_positional_ids(mut project: ProjectData) -> serde_json::Result<ProjectData> {
+    use serde_json::Value;
+    fn collect(value: &Value, path: &str, ids: &mut HashMap<String, String>) {
+        match value {
+            Value::Object(object) => {
+                // An identity has both keys; a selector (a reference) has only `native_id`.
+                if let (Some(Value::String(id)), Some(_)) =
+                    (object.get("native_id"), object.get("xml_id"))
+                {
+                    use sha2::{Digest, Sha256};
+                    let mut bytes = [0; 16];
+                    bytes.copy_from_slice(&Sha256::digest(path)[..16]);
+                    ids.insert(id.clone(), uuid::Uuid::from_bytes(bytes).to_string());
+                }
+                for (key, value) in object {
+                    collect(value, &format!("{path}/{key}"), ids);
+                }
+            }
+            Value::Array(values) => {
+                let mut unnamed = 0;
+                for value in values {
+                    let label = match value.get("id") {
+                        Some(Value::String(id)) => id.clone(),
+                        _ => {
+                            unnamed += 1;
+                            format!("#{unnamed}")
+                        }
+                    };
+                    collect(value, &format!("{path}/{label}"), ids);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn replace(value: &mut Value, ids: &HashMap<String, String>) {
+        match value {
+            Value::Object(object) => {
+                for (key, value) in object {
+                    match value {
+                        Value::String(id) if key == "native_id" => {
+                            if let Some(new) = ids.get(id) {
+                                *id = new.clone();
+                            }
+                        }
+                        value => replace(value, ids),
+                    }
+                }
+            }
+            Value::Array(values) => values.iter_mut().for_each(|v| replace(v, ids)),
+            _ => {}
+        }
+    }
+    let resources = std::mem::take(&mut project.resources);
+    let mut value = serde_json::to_value(&project)?;
+    let mut ids = HashMap::new();
+    collect(&value, "", &mut ids);
+    replace(&mut value, &ids);
+    project = serde_json::from_value(value)?;
+    project.resources = resources;
+    Ok(project)
 }
 
 // The native typed projection is the source of truth. Child elements are references here so a

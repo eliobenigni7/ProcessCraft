@@ -1,4 +1,5 @@
 mod args;
+mod diff;
 mod export;
 mod mcp;
 mod run;

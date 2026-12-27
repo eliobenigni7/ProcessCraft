@@ -193,6 +193,23 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Compare two projects or BPMN files element by element.
+    ///
+    /// Two .processcraft files pair their documents by ID. When either file is BPMN, both must
+    /// hold exactly one document and only content BPMN can carry is compared. Checkpoints are
+    /// not compared.
+    Diff {
+        /// Older .processcraft project or BPMN XML file.
+        before: PathBuf,
+        /// Newer .processcraft project or BPMN XML file.
+        after: PathBuf,
+        /// Emit the full comparison as JSON instead of a text summary.
+        #[arg(long)]
+        json: bool,
+        /// Exit 3 when the files differ; without it the exit status is 0 either way.
+        #[arg(long)]
+        exit_code: bool,
+    },
     /// List command descriptors and the JSON Schema of the request protocol.
     Commands {
         /// Emit JSON (always the output format).

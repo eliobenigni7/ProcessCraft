@@ -111,6 +111,10 @@ the GUI already shows).
 
 ## M6 — publish and structure
 
+**Status:** started. 0.3.0 shipped the HTML handbook (part of M6.1); the CLI semantic diff (M6.3) is
+implemented after it (`docs/implementation/m6-evidence.md`). Open: process map and drill-down
+(M6.2), the visual comparison of M6.3, and the M6.1 acceptance checks.
+
 ### M6.1 Process handbook
 
 - Export one project to a static, self-contained HTML site: process map, clickable diagrams (SVG from

@@ -178,6 +178,13 @@ processcraft-cli import-bpmn diagram.bpmn --out diagram.processcraft
 processcraft-cli export-bpmn diagram.processcraft --document-id <id> --out diagram.bpmn
 processcraft-cli export-image diagram.processcraft --document-id <id> --diagram-id <id> --format svg --out diagram.svg
 processcraft-cli export-drawio diagram.processcraft --document-id <id> --diagram-id <id> --out diagram.drawio
+processcraft-cli diff before.processcraft after.processcraft   # or .bpmn files; --json, --exit-code
+```
+
+To read model changes in Git, use it as a difftool:
+
+```sh
+git difftool --no-prompt --extcmd="processcraft-cli diff" -- '*.processcraft' '*.bpmn'
 ```
 
 The modeling operations — `append`, `connect`, `createAt`, `replaceElement`, `moveElements`,

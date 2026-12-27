@@ -434,3 +434,94 @@ fn comparison_reports_unidentified_root_metadata_without_fabricating_elements() 
     assert_eq!(project.content_identity().unwrap(), before_query);
     assert!(project.documents[0].relationships[0].id.is_none());
 }
+
+#[test]
+fn positional_ids_pair_unnamed_elements_of_two_independent_states() {
+    use processcraft_core::ids::ElementIdentity;
+    use serde_json::json;
+    let document_id = processcraft_core::ids::DocumentId::new();
+    let state = |name: &str| {
+        let first = ElementIdentity::anonymous();
+        let second = ElementIdentity::anonymous();
+        let mut document = BpmnDocument::new("Model".into(), ElementIdentity::anonymous());
+        document.id = document_id;
+        document.processes.push(
+            serde_json::from_value(json!({
+                "id":"Process", "name":null, "documentation":"", "lanes":[],
+                "nodes":[
+                    {"id":first,"kind":"Task","name":"Review","documentation":"","owner":"","contact":""},
+                    {"id":second,"kind":"Task","name":name,"documentation":"","owner":"","contact":""}
+                ],
+                "flows":[{"id":"Flow","kind":"Sequence","source":first.selector(),
+                    "target":second.selector(),"name":"","documentation":"","condition":null}]
+            }))
+            .unwrap(),
+        );
+        let mut project = ProjectData::new("Unnamed".into());
+        project.documents.push(Arc::new(document));
+        project
+    };
+    let (before, same, renamed) = (state("Pay"), state("Pay"), state("Pay invoice"));
+    // Random identities never pair on their own.
+    assert!(
+        !queries::compare_projects(&before, &same)
+            .unwrap()
+            .removed_elements
+            .is_empty()
+    );
+    let [before, same, renamed] =
+        [before, same, renamed].map(|p| queries::with_positional_ids(p).unwrap());
+    before.validate().unwrap();
+    assert!(
+        queries::compare_projects(&before, &same)
+            .unwrap()
+            .is_empty()
+    );
+    let diff = queries::compare_projects(&before, &renamed).unwrap();
+    assert!(!diff.is_empty());
+    assert!(diff.added_elements.is_empty() && diff.removed_elements.is_empty());
+    assert_eq!(diff.renamed_elements.len(), 1);
+    assert_eq!(
+        diff.renamed_elements[0].after_name.as_deref(),
+        Some("Pay invoice")
+    );
+}
+
+#[test]
+fn preserved_source_reports_only_whether_its_bytes_differ() {
+    let document_id = processcraft_core::ids::DocumentId::new();
+    let preserved = |bytes: &[u8]| {
+        let mut document = BpmnDocument::new("Model".into(), "Definitions".parse().unwrap());
+        document.id = document_id;
+        document.capability = Capability::PreservedSource {
+            source_resource_id: "source".parse().unwrap(),
+        };
+        let mut project = ProjectData::new("Preserved".into());
+        project.resources.push(Resource::new(
+            "source".parse().unwrap(),
+            "application/xml".into(),
+            Arc::from(bytes),
+        ));
+        project.documents.push(Arc::new(document));
+        project
+    };
+    let (first, second) = (preserved(b"<a/>"), preserved(b"<b/>"));
+    let mut editable = first.clone();
+    let document = Arc::make_mut(&mut editable.documents[0]);
+    document.capability = Capability::Editable;
+    document.processes.push(
+        serde_json::from_value(serde_json::json!({
+            "id":"Process", "name":null, "documentation":"", "lanes":[], "flows":[], "nodes":[]
+        }))
+        .unwrap(),
+    );
+    let same = queries::compare_projects(&first, &first).unwrap();
+    assert!(same.source_bytes_differ.is_empty());
+    for (before, after) in [(&first, &second), (&first, &editable), (&editable, &first)] {
+        let diff = queries::compare_projects(before, after).unwrap();
+        assert_eq!(diff.source_bytes_differ, vec![document_id]);
+        // The missing model of the preserved side must not read as deleted or added elements.
+        assert!(diff.added_elements.is_empty() && diff.removed_elements.is_empty());
+        assert!(diff.changed_properties.is_empty() && diff.changed_diagrams.is_empty());
+    }
+}

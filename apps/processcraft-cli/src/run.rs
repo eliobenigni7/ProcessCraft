@@ -33,7 +33,7 @@ pub struct Error {
     pub code: i32,
     pub message: String,
 }
-fn error(code: i32, message: impl fmt::Display) -> Error {
+pub(crate) fn error(code: i32, message: impl fmt::Display) -> Error {
     Error {
         code,
         message: message.to_string(),
@@ -60,7 +60,7 @@ fn grant(p: &Path, access: Access) -> Result<FileGrant, Error> {
         )
     })
 }
-fn read(p: &Path) -> Result<Vec<u8>, Error> {
+pub(crate) fn read(p: &Path) -> Result<Vec<u8>, Error> {
     grant(p, Access::ReadOnly)?
         .read()
         .map_err(|e| error(exit::IO, format!("{}: {e}", p.display())))
@@ -87,7 +87,7 @@ fn bpmn_path(p: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("bpmn"))
 }
 /// Native projects are ZIP packages; anything starting like XML is treated as BPMN.
-fn is_xml(bytes: &[u8]) -> bool {
+pub(crate) fn is_xml(bytes: &[u8]) -> bool {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     bytes
         .iter()
@@ -555,6 +555,12 @@ pub fn execute(command: Command) -> Result<(), Error> {
                 .transpose()?;
             inspect_with(&path, true, Some(Checks { profile, fail_on }))
         }
+        Command::Diff {
+            before,
+            after,
+            json,
+            exit_code,
+        } => crate::diff::diff(&before, &after, json, exit_code),
         Command::Commands { json: _ } => {
             emit(
                 &json!({"commands":command_descriptors(), "requestSchema":processcraft_core::commands::request_schema()}),
@@ -975,30 +981,24 @@ fn layout_apply_file(
     status
 }
 
-fn import_bpmn_cli(input: &Path, out: &Path, overwrite: bool) -> Result<(), Error> {
-    if bpmn_path(out) {
-        return Err(error(
-            exit::USAGE,
-            format!(
-                "{}: import-bpmn writes a .processcraft package (ZIP), not BPMN XML; choose a .processcraft output",
-                out.display()
-            ),
-        ));
-    }
-    if out.exists() && !overwrite {
-        return Err(error(
-            exit::CONFLICT,
-            "output exists; --overwrite is required",
-        ));
-    }
-    distinct_files(input, out)?;
-    let bytes = read(input)?;
-    let name = input
-        .file_stem()
-        .and_then(|n| n.to_str())
-        .unwrap_or("Imported BPMN");
-    let mut prepared = processcraft_io::interchange::prepare_import(&bytes, name)
+/// A BPMN file imported into a new project of its own.
+pub(crate) struct ImportedProject {
+    pub session: Session,
+    pub document_id: processcraft_core::ids::DocumentId,
+    pub editable: bool,
+    pub limitations: Vec<String>,
+}
+/// Imports BPMN bytes with their attributes; `document_id` replaces the generated document ID.
+pub(crate) fn import_project(
+    bytes: &[u8],
+    name: &str,
+    document_id: Option<processcraft_core::ids::DocumentId>,
+) -> Result<ImportedProject, Error> {
+    let mut prepared = processcraft_io::interchange::prepare_import(bytes, name)
         .map_err(|e| error(exit::DATA, e))?;
+    if let Some(id) = document_id {
+        prepared.document.id = id;
+    }
     let editable = prepared.report.editable;
     let mut limitations = prepared.report.limitations;
     let document_id = prepared.document.id;
@@ -1032,6 +1032,41 @@ fn import_bpmn_cli(input: &Path, out: &Path, overwrite: bool) -> Result<(), Erro
     }
     limitations.extend(plan.notes);
     session.mark_unsaved();
+    Ok(ImportedProject {
+        session,
+        document_id,
+        editable,
+        limitations,
+    })
+}
+fn import_bpmn_cli(input: &Path, out: &Path, overwrite: bool) -> Result<(), Error> {
+    if bpmn_path(out) {
+        return Err(error(
+            exit::USAGE,
+            format!(
+                "{}: import-bpmn writes a .processcraft package (ZIP), not BPMN XML; choose a .processcraft output",
+                out.display()
+            ),
+        ));
+    }
+    if out.exists() && !overwrite {
+        return Err(error(
+            exit::CONFLICT,
+            "output exists; --overwrite is required",
+        ));
+    }
+    distinct_files(input, out)?;
+    let bytes = read(input)?;
+    let name = input
+        .file_stem()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Imported BPMN");
+    let ImportedProject {
+        session,
+        document_id,
+        editable,
+        limitations,
+    } = import_project(&bytes, name, None)?;
     let id = session.id();
     let mut file = FileSession::create(id.clone(), grant(out, Access::Write)?)
         .map_err(|e| error(exit::IO, e))?;

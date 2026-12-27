@@ -15,6 +15,7 @@ Every subcommand of `processcraft-cli`, with the help text it prints. `processcr
 - [`mcp`](#mcp)
 - [`query`](#query)
 - [`info`](#info)
+- [`diff`](#diff)
 - [`commands`](#commands)
 - [`validate`](#validate)
 - [`run`](#run)
@@ -251,6 +252,33 @@ Arguments:
 Options:
       --json  Emit JSON (always the output format)
   -h, --help  Print help
+```
+
+## diff
+
+```text
+Compare two projects or BPMN files element by element.
+
+Two .processcraft files pair their documents by ID. When either file is BPMN, both must hold exactly one document and only content BPMN can carry is compared. Checkpoints are not compared.
+
+Usage: processcraft-cli diff [OPTIONS] <BEFORE> <AFTER>
+
+Arguments:
+  <BEFORE>
+          Older .processcraft project or BPMN XML file
+
+  <AFTER>
+          Newer .processcraft project or BPMN XML file
+
+Options:
+      --json
+          Emit the full comparison as JSON instead of a text summary
+
+      --exit-code
+          Exit 3 when the files differ; without it the exit status is 0 either way
+
+  -h, --help
+          Print help (see a summary with '-h')
 ```
 
 ## commands

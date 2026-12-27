@@ -7,6 +7,14 @@ versions; such changes are listed here.
 
 ## [Unreleased]
 
+### Added
+
+- `processcraft-cli diff <BEFORE> <AFTER>` compares two projects, two BPMN files or one of each
+  element by element, as text or `--json`; `--exit-code` returns 3 when they differ. It works as a
+  `git difftool`.
+- Checkpoint comparisons (`query compare-checkpoint` and MCP) gained `source_bytes_differ`. A
+  document kept as preserved source reports only that its bytes differ.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

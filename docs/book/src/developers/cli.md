@@ -68,6 +68,29 @@ processcraft-cli validate project.processcraft --profile profile.json
 
 The schema of a profile is the `setConventionsProfile` command in `commands --json`.
 
+## Compare two versions
+
+`diff` lists what changed between two files: elements added, removed, renamed or edited, moved
+shapes, rerouted connections and project-level changes such as the dictionary.
+
+```sh
+processcraft-cli diff procurement.processcraft procurement-dictionary.processcraft
+processcraft-cli diff before.bpmn after.bpmn --json
+processcraft-cli diff before.bpmn after.bpmn --exit-code     # exit status 3 when they differ
+git difftool --no-prompt --extcmd="processcraft-cli diff" --diff-filter=M -- '*.processcraft' '*.bpmn'
+```
+
+- Two projects pair their documents by ID, so compare versions of the same project. Checkpoints are
+  not compared.
+- When either file is BPMN, each side must hold exactly one document (exit status 2 otherwise), and
+  only content BPMN can carry is compared: a native-only change such as an activity owner does not
+  show. Reformatting the XML is not a change.
+- Elements pair by ID. BPMN elements without an XML ID pair by position, so inserting one before
+  others can report those as changed too.
+- A document kept as preserved source reports only whether its bytes differ.
+- Text output shortens long values and omits the member lists of a process that changed only because
+  a listed element was added or removed. `--json` has everything.
+
 ## RACI, images and BPMN
 
 ```sh
