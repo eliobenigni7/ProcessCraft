@@ -326,19 +326,24 @@ mod diagnostics_worker_tests {
     }
 }
 
-/// Unit-test UI frames use a private recovery folder, never the desktop user's recovery store.
+/// Unit tests use a private recovery folder for each thread, never the desktop user's recovery
+/// store: tests that run side by side would find a shared one locked.
 pub(crate) fn recovery_location() -> std::path::PathBuf {
     #[cfg(test)]
     {
-        static LOCATION: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
-        LOCATION
-            .get_or_init(|| {
-                std::env::temp_dir().join(format!(
-                    "processcraft-unit-recovery-{}",
-                    uuid::Uuid::new_v4()
-                ))
-            })
-            .clone()
+        struct Folder(std::path::PathBuf);
+        impl Drop for Folder {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        thread_local! {
+            static LOCATION: Folder = Folder(std::env::temp_dir().join(format!(
+                "processcraft-unit-recovery-{}",
+                uuid::Uuid::new_v4()
+            )));
+        }
+        LOCATION.with(|folder| folder.0.clone())
     }
     #[cfg(not(test))]
     {
