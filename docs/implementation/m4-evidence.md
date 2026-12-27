@@ -51,6 +51,10 @@ Fifth run, 2026-11-17, tag `v0.2.3` (run 44109209189): gates and the Windows job
 `processcraft-0.2.3-windows-x64.msi` (56.9 MB) and `processcraft-0.2.3-windows-x64-portable.zip`
 (66.9 MB), published unsigned.
 
+Sixth run, 2026-12-12, tag `v0.3.0` (run 49017182243): gates and the Windows job passed;
+`processcraft-0.3.0-windows-x64.msi` (57.0 MB) and `processcraft-0.3.0-windows-x64-portable.zip`
+(67.1 MB), published unsigned. The Linux archive (68.9 MB) was attached by run 49019439285.
+
 ## Install policy checker
 
 `packaging/windows/check-install-policy.ps1` runs the policy cases with real `msiexec` calls on

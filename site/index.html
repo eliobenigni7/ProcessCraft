@@ -8,7 +8,7 @@
 <meta name="description" content="ProcessCraft is a desktop app to model, document and analyse BPMN processes, in one file on your own computer. Offline and open source.">
 <meta property="og:title" content="ProcessCraft">
 <meta property="og:description" content="Model, document and analyse BPMN processes, in one file on your own computer. Offline and open source.">
-<meta property="og:image" content="images/workbench-light.png">
+<meta property="og:image" content="https://eliobenigni7.github.io/ProcessCraft/images/workbench-light.png">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -33,14 +33,14 @@
 <main id="main">
 <div class="hero">
   <div class="wrap">
-    <p class="eyebrow">Version 0.2.3 &middot; free and open source &middot; Windows</p>
+    <p class="eyebrow">Version 0.3.0 &middot; free and open source &middot; Windows, experimental on Linux</p>
     <h1>Model, document and analyse your processes.</h1>
     <p class="lead">ProcessCraft is a BPMN workbench that runs on your computer. Draw a process, give every step its cost, owner and risk, check it against your house rules, and share it as BPMN, PDF or an image. Everything stays in one file on your disk.</p>
     <div class="actions">
-      <a class="button" href="download.html">Download for Windows</a>
+      <a class="button" href="download.html">Download</a>
       <a class="button ghost" href="features.html">See what it does</a>
     </div>
-    <p class="note">Pre-alpha. Windows 10 or 11, 64-bit, unsigned: <a href="download.html#unsigned">what the warning means</a>.</p>
+    <p class="note">Pre-alpha. Windows 10 or 11, 64-bit, or Linux x86_64 (experimental). Unsigned: <a href="download.html#unsigned">what the warning means</a>.</p>
     <div class="window">
       <picture><source srcset="images/workbench-dark.png" media="(prefers-color-scheme: dark)"><img src="images/workbench-light.png" width="1544" height="952" alt="The ProcessCraft window: a project sidebar, a procurement process with two lanes on the canvas with a floating element palette, and a properties panel"></picture>
     </div>
@@ -123,7 +123,7 @@
     <div class="split flip">
       <div>
         <h2>Work with the tools around you.</h2>
-        <p>Open BPMN 2.0 files from Camunda Modeler, bpmn.io and other tools, edit them, and save them back. Export SVG, PNG and PDF for your documents, or draw.io for your wiki.</p>
+        <p>Open BPMN 2.0 files from Camunda Modeler, bpmn.io and other tools, edit them, and save them back. Export SVG, PNG and PDF for your documents, draw.io for your wiki, or the whole project as an offline HTML handbook.</p>
         <ul class="checks">
           <li>Vendor extensions are kept through export</li>
           <li>What ProcessCraft cannot edit is kept byte for byte or refused with a reason, never dropped</li>
@@ -175,7 +175,7 @@ processcraft-cli export-image project.processcraft --document-id &lt;doc&gt; \
     <h2 id="cta-title">Try it on one of your own processes.</h2>
     <p class="lead center">Free, MIT licensed, and it never leaves your machine.</p>
     <div class="actions">
-      <a class="button" href="download.html">Download 0.2.3</a>
+      <a class="button" href="download.html">Download 0.3.0</a>
       <a class="button ghost" href="docs/analysts/tutorial.html">Follow the tutorial</a>
     </div>
   </div>
@@ -203,7 +203,7 @@ processcraft-cli export-image project.processcraft --document-id &lt;doc&gt; \
       <li><a href="index.html#author">Contact</a></li>
     </ul>
     <p>ProcessCraft is made by <a href="index.html#author">Elio Benigni</a>, MIT licensed, and built on egui and the libraries of the <a href="https://github.com/storytold">Crafting Apps</a>. Inter and JetBrains Mono are used under the SIL Open Font License. It is an independent project and is not made or endorsed by bpmn.io or the Object Management Group.</p>
-    <p>Pre-alpha software: version 0.2.3, Windows only, unsigned.</p>
+    <p>Pre-alpha software: version 0.3.0 for Windows, experimental on Linux, unsigned.</p>
   </div>
 </footer>
 </body>

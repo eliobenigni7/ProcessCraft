@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Download - ProcessCraft</title>
 <meta name="author" content="Elio Benigni">
-<meta name="description" content="Download ProcessCraft 0.2.3 for Windows: installer or portable ZIP, checksums, what unsigned means, and how to build from source.">
+<meta name="description" content="Download ProcessCraft 0.3.0 for Windows or Linux: installer, portable ZIP or archive, checksums, what unsigned means, and how to build from source.">
 <meta property="og:title" content="Download - ProcessCraft">
-<meta property="og:description" content="Download ProcessCraft 0.2.3 for Windows: installer or portable ZIP, checksums, what unsigned means, and how to build from source.">
-<meta property="og:image" content="images/workbench-light.png">
+<meta property="og:description" content="Download ProcessCraft 0.3.0 for Windows or Linux: installer, portable ZIP or archive, checksums, what unsigned means, and how to build from source.">
+<meta property="og:image" content="https://eliobenigni7.github.io/ProcessCraft/images/workbench-light.png">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -33,25 +33,26 @@
 <main id="main" class="wrap">
 <div class="page-head">
   <p class="eyebrow">Download</p>
-  <h1>Get ProcessCraft 0.2.3</h1>
-  <p class="lead">Two ways to get the same build: a per-user Windows installer, or a portable ZIP. Both are published on the release page, and neither is signed.</p>
-  <div class="actions"><a class="button" href="https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.2.3">Open the 0.2.3 release page</a></div>
-  <p class="note">Windows 10 or 11, 64-bit (x64). Nothing else was tested.</p>
+  <h1>Get ProcessCraft 0.3.0</h1>
+  <p class="lead">For Windows, a per-user installer or a portable ZIP with the same programs. For Linux, an experimental archive. All are published on the release page, and none is signed.</p>
+  <div class="actions"><a class="button" href="https://github.com/eliobenigni7/ProcessCraft/releases/tag/v0.3.0">Open the 0.3.0 release page</a></div>
+  <p class="note">Windows 10 or 11, 64-bit (x64), or Linux x86_64 with glibc 2.39 or newer. Linux was checked on Debian 13 and the Ubuntu CI runner only.</p>
 </div>
 
 <section id="choose" aria-labelledby="choose-title">
-  <h2 id="choose-title">MSI or portable ZIP</h2>
+  <h2 id="choose-title">Which file</h2>
   <div class="table-scroll">
   <table>
-    <caption>The two files on the release page</caption>
+    <caption>The files on the release page</caption>
     <thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">What it is</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><code>processcraft-0.2.3-windows-x64.msi</code></th><td>56.9 MB</td><td>Installer. Installs for your account by default, with no administrator prompt, into <code>%LOCALAPPDATA%\Programs\ProcessCraft</code>. Adds a Start menu shortcut, makes ProcessCraft the handler for <code>.processcraft</code> files, offers it under "Open with" for <code>.bpmn</code>, and lets Win+R <code>processcraft</code> start it. Upgrades replace the older version. The first wizard page also offers "Everyone", which needs administrator rights and installs into Program Files.</td></tr>
-      <tr><th scope="row"><code>processcraft-0.2.3-windows-x64-portable.zip</code></th><td>66.9 MB</td><td>The two programs, the licenses and a README in one folder: unzip and run <code>processcraft.exe</code>. Nothing is registered, so file associations and shortcuts are yours to make.</td></tr>
+      <tr><th scope="row"><code>processcraft-0.3.0-windows-x64.msi</code></th><td>57.0 MB</td><td>Installer. Installs for your account by default, with no administrator prompt, into <code>%LOCALAPPDATA%\Programs\ProcessCraft</code>. Adds a Start menu shortcut, makes ProcessCraft the handler for <code>.processcraft</code> files, offers it under "Open with" for <code>.bpmn</code>, and lets Win+R <code>processcraft</code> start it. Upgrades replace the older version. The first wizard page also offers "Everyone", which needs administrator rights and installs into Program Files.</td></tr>
+      <tr><th scope="row"><code>processcraft-0.3.0-windows-x64-portable.zip</code></th><td>67.1 MB</td><td>The two programs, the licenses and a README in one folder: unzip and run <code>processcraft.exe</code>. Nothing is registered, so file associations and shortcuts are yours to make.</td></tr>
+      <tr><th scope="row"><code>processcraft-0.3.0-linux-x86_64.tar.gz</code></th><td>68.9 MB</td><td>Experimental. Extract it and run <code>./processcraft</code>, or use the included install script. File choosers need a desktop portal. Attaching an agent to the open desktop app works on Windows only. See the <a href="docs/analysts/linux.html">Linux guide</a>.</td></tr>
     </tbody>
   </table>
   </div>
-  <p class="narrow">Both contain <code>processcraft.exe</code> (the desktop app) and <code>processcraft-cli.exe</code> (the command line and MCP server; see <a href="automation.html">Automation</a>). To uninstall the MSI, use Windows "Installed apps".</p>
+  <p class="narrow">Each contains the desktop app, <code>processcraft</code>, and <code>processcraft-cli</code> (the command line and MCP server; see <a href="automation.html">Automation</a>). To uninstall the MSI, use Windows "Installed apps".</p>
 </section>
 
 <section id="unsigned" aria-labelledby="unsigned-title">
@@ -63,15 +64,17 @@
   <p class="narrow">These SHA-256 checksums are the digests GitHub records for the release assets. They are on this page, not in a signed file, so they confirm that your download is complete and matches the release, not who published it.</p>
   <div class="table-scroll">
   <table>
-    <caption>SHA-256 of the 0.2.3 release files</caption>
+    <caption>SHA-256 of the 0.3.0 release files</caption>
     <thead><tr><th scope="col">File</th><th scope="col">SHA-256</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><code>processcraft-0.2.3-windows-x64.msi</code></th><td><code>460661800887e61f412a18bf6514c418cf3763bb83dc0333f4b2f3137688a725</code></td></tr>
-      <tr><th scope="row"><code>processcraft-0.2.3-windows-x64-portable.zip</code></th><td><code>74d1dc2bafbc794c237ca45b076fb73f769c13b82dc896cf810214392adc6efe</code></td></tr>
+      <tr><th scope="row"><code>processcraft-0.3.0-windows-x64.msi</code></th><td><code>45cf4ad1cb5f835a3b900f9cd73141a747c78d07d6f870d610b6ba9f722f7bb2</code></td></tr>
+      <tr><th scope="row"><code>processcraft-0.3.0-windows-x64-portable.zip</code></th><td><code>bbf48f8f7b9b16fa2ce27723c3e8e5092ca54cc619b3294549f707edda9b0fcf</code></td></tr>
+      <tr><th scope="row"><code>processcraft-0.3.0-linux-x86_64.tar.gz</code></th><td><code>0e804c0ee6a3f6864716b0def28a2b6c7a59a1020ab2907114b583de9df5d854</code></td></tr>
     </tbody>
   </table>
   </div>
-<pre tabindex="0"><code>Get-FileHash .\processcraft-0.2.3-windows-x64.msi -Algorithm SHA256</code></pre>
+<pre tabindex="0"><code>Get-FileHash .\processcraft-0.3.0-windows-x64.msi -Algorithm SHA256   <span class="c"># Windows</span>
+sha256sum processcraft-0.3.0-linux-x86_64.tar.gz                      <span class="c"># Linux</span></code></pre>
 </section>
 
 <section id="files" aria-labelledby="files-title">
@@ -79,8 +82,8 @@
   <ul class="plain">
     <li><b>A project is one <code>.processcraft</code> file</b>: a ZIP package of versioned JSON and resources that holds your BPMN documents and diagrams, the dictionary, folders, comments and checkpoints. The format may still change while the project is pre-alpha.</li>
     <li><b>Saves are atomic</b>, a sidecar lock stops two writers, and recovery snapshots are kept outside the project.</li>
-    <li><b>Saving is qualified only on a fixed local Windows NTFS drive.</b> Network shares, cloud-synced folders, removable drives and other file systems have not been tested; keep your projects on a local disk and keep backups.</li>
-    <li><b>Import and export:</b> BPMN 2.0 XML in and out, SVG, PNG, PDF and draw.io out. Open a BPMN file with <code>processcraft.exe model.bpmn</code> or from the app.</li>
+    <li><b>On Windows, saving is qualified only on a fixed local NTFS drive;</b> on Linux it was checked on one local file system. Network shares, cloud-synced folders, removable drives and other file systems have not been tested; keep your projects on a local disk and keep backups.</li>
+    <li><b>Import and export:</b> BPMN 2.0 XML in and out, SVG, PNG, PDF, draw.io and an HTML handbook out. Open a BPMN file with <code>processcraft model.bpmn</code> or from the app.</li>
   </ul>
 </section>
 
@@ -104,7 +107,7 @@ cargo run --release -p processcraft-cli -- --help    <span class="c"># command-l
       <li><a href="index.html#author">Contact</a></li>
     </ul>
     <p>ProcessCraft is made by <a href="index.html#author">Elio Benigni</a>, MIT licensed, and built on egui and the libraries of the <a href="https://github.com/storytold">Crafting Apps</a>. Inter and JetBrains Mono are used under the SIL Open Font License. It is an independent project and is not made or endorsed by bpmn.io or the Object Management Group.</p>
-    <p>Pre-alpha software: version 0.2.3, Windows only, unsigned.</p>
+    <p>Pre-alpha software: version 0.3.0 for Windows, experimental on Linux, unsigned.</p>
   </div>
 </footer>
 </body>

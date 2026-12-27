@@ -8,7 +8,7 @@
 <meta name="description" content="What ProcessCraft does: BPMN modeling, file interchange, and analyst tools such as attributes, conventions, RACI and heatmaps.">
 <meta property="og:title" content="Features - ProcessCraft">
 <meta property="og:description" content="What ProcessCraft does: BPMN modeling, file interchange, and analyst tools such as attributes, conventions, RACI and heatmaps.">
-<meta property="og:image" content="images/workbench-light.png">
+<meta property="og:image" content="https://eliobenigni7.github.io/ProcessCraft/images/workbench-light.png">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -164,6 +164,7 @@
       <li><div class="body"><h3>Model library</h3><p>Folders and search across every document in the project.</p></div></li>
       <li><div class="body"><h3>Dictionary</h3><p>Roles, systems and documents linked to elements, with a list of where each entry is used.</p></div></li>
       <li><div class="body"><h3>Activity table</h3><p>An editable table of every activity with its role, systems, documents and attributes.</p></div></li>
+      <li><div class="body"><h3>Dashboard and templates</h3><p>See which activities still lack a description, and start from four editable processes: purchase approval, employee onboarding, support tickets, invoice processing.</p></div></li>
       <li><div class="body"><h3>Comments and checkpoints</h3><p>Comments on elements, and named revisions you can compare with the current model and restore.</p></div></li>
     </ul>
   </div>
@@ -174,7 +175,7 @@
     <div class="section-head">
       <p class="kicker">BPMN interchange</p>
       <h2 id="interchange-title">Open and save the files other tools use.</h2>
-      <p class="lead">BPMN 2.0 XML with diagram interchange in and out; SVG, PNG, PDF and draw.io out. Content outside the supported profile is <b>kept byte for byte or refused with a reason</b>, never dropped quietly or reinterpreted.</p>
+      <p class="lead">BPMN 2.0 XML with diagram interchange in and out; SVG, PNG, PDF, draw.io and an HTML handbook out. Content outside the supported profile is <b>kept byte for byte or refused with a reason</b>, never dropped quietly or reinterpreted.</p>
     </div>
 
     <figure class="frame"><picture><source srcset="images/claims-camunda-dark.png" media="(prefers-color-scheme: dark)"><img src="images/claims-camunda.png" width="1864" height="1086" loading="lazy" alt="A claim handling collaboration imported from Camunda Modeler, with Customer and Insurance company pools, message flows, lanes and a timer boundary event"></picture><figcaption>A claim handling collaboration from Camunda Modeler, opened for editing. Its vendor attributes are kept through export. Exports render in a light or a dark appearance.</figcaption></figure>
@@ -192,6 +193,7 @@
     </div>
 
     <ul class="cards two">
+      <li><div class="body"><h3>Project handbook</h3><p>One self-contained HTML file with clickable diagrams, activity details, RACI and the dictionary. It opens offline and prints to PDF from the browser.</p></div></li>
       <li><div class="body"><h3>Custom attributes in BPMN</h3><p>Values are written into <code>extensionElements</code> as <code>pc:attributes</code> (namespace <code>urn:processcraft:attributes:1</code>) and read back on import, next to foreign extensions. A dictionary reference does not survive the trip, and the exporter asks you to acknowledge that. Whether other tools keep <code>pc:attributes</code> when they save has not been tested.</p></div></li>
       <li><div class="body"><h3>What this is not</h3><p>A broad, tested profile, not a claim of complete BPMN 2.0.2 coverage or of OMG conformance. Parsing is bounded, rejects DTDs and external entities, and never loads remote resources. Coverage is tracked element by element in <a href="https://github.com/eliobenigni7/ProcessCraft/blob/main/docs/research/bpmn-2-coverage.md">the coverage notes</a>.</p></div></li>
     </ul>
@@ -202,7 +204,7 @@
   <div class="wrap">
     <h2 id="cta-title">See it on your own process.</h2>
     <div class="actions">
-      <a class="button" href="download.html">Download 0.2.3</a>
+      <a class="button" href="download.html">Download 0.3.0</a>
       <a class="button ghost" href="automation.html">Automate it</a>
     </div>
   </div>
@@ -218,7 +220,7 @@
       <li><a href="index.html#author">Contact</a></li>
     </ul>
     <p>ProcessCraft is made by <a href="index.html#author">Elio Benigni</a>, MIT licensed, and built on egui and the libraries of the <a href="https://github.com/storytold">Crafting Apps</a>. Inter and JetBrains Mono are used under the SIL Open Font License. It is an independent project and is not made or endorsed by bpmn.io or the Object Management Group.</p>
-    <p>Pre-alpha software: version 0.2.3, Windows only, unsigned.</p>
+    <p>Pre-alpha software: version 0.3.0 for Windows, experimental on Linux, unsigned.</p>
   </div>
 </footer>
 </body>
